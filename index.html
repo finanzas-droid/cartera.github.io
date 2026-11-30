@@ -706,7 +706,10 @@ function buildData(table) {
   }
   const at = (i, k) => (k >= 0 ? cell(i, k) : {});
   const trades = [];
+  // Operaciones abiertas y cerradas: solo filas 9 a 111 de la hoja (índices 8 a 110)
+  const TRADE_FIRST_ROW = 9, TRADE_LAST_ROW = 111;
   rows.forEach((r, i) => {
+    if (i < TRADE_FIRST_ROW - 1 || i > TRADE_LAST_ROW - 1) return;
     const est = txt(i, C.estado).toUpperCase();
     if (!txt(i, C.activo) || (est !== 'ABIERTA' && est !== 'CERRADA')) return;
     const t = { activo: txt(i, C.activo), cant: cl(at(i, C.cant)), compra: cl(at(i, C.compra)), actual: cl(at(i, C.actual)), cap: cl(at(i, C.cap)),
