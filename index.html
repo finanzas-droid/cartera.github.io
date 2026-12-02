@@ -708,8 +708,12 @@ function buildData(table) {
   }
   const at = (i, k) => (k >= 0 ? cell(i, k) : {});
   const trades = [];
-  // Operaciones abiertas y cerradas: solo filas 9 a 111 de la hoja (índices 8 a 110)
-  const TRADE_FIRST_ROW = 9, TRADE_LAST_ROW = 111;
+  // Operaciones abiertas y cerradas: filas 10 a 112 de la hoja (índices 9 a 111).
+  // Si se agregan operaciones justo debajo de la 112, se siguen leyendo hasta la primera fila sin operación.
+  const TRADE_FIRST_ROW = 10;
+  const isTradeRow = (i) => !!txt(i, C.activo) && /^(ABIERTA|CERRADA)$/i.test(txt(i, C.estado));
+  let TRADE_LAST_ROW = 112;
+  while (isTradeRow(TRADE_LAST_ROW)) TRADE_LAST_ROW++;
   rows.forEach((r, i) => {
     if (i < TRADE_FIRST_ROW - 1 || i > TRADE_LAST_ROW - 1) return;
     const est = txt(i, C.estado).toUpperCase();
