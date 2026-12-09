@@ -292,6 +292,19 @@ tr.closed td { color: var(--muted); }
 .ac-warn .tag { color: var(--down); }
 
 /* Rendimiento */
+/* Pestaña Asset allocation */
+.aa-leg { display: grid; gap: 6px; }
+#aa-hz { flex-wrap: nowrap; flex: none; align-self: flex-start; }
+.aa-li { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; padding: 6px 10px; border-radius: 10px; background: var(--panel-2); }
+.aa-li i { width: 10px; height: 10px; border-radius: 3px; }
+.aa-sug { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; counter-reset: s; }
+.aa-s { counter-increment: s; position: relative; padding: 14px 14px 14px 46px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--usa); }
+.aa-s::before { content: counter(s); position: absolute; left: 12px; top: 13px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 11px/1 var(--f-mono); background: color-mix(in srgb, var(--usa) 22%, transparent); color: var(--usa); }
+.aa-s.warn { border-left-color: var(--bon); } .aa-s.warn::before { background: color-mix(in srgb, var(--bon) 22%, transparent); color: var(--bon); }
+.aa-s.good { border-left-color: var(--up); } .aa-s.good::before { background: color-mix(in srgb, var(--up) 22%, transparent); color: var(--up); }
+.aa-s b { display: block; font-size: 13.5px; margin-bottom: 4px; }
+.aa-s p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+td.r.na { color: var(--muted); }
 .r-chart { position: relative; min-width: 0; }
 .r-chart svg { width: 100%; display: block; overflow: visible; }
 .r-chart text { font-family: var(--f-mono); }
@@ -398,6 +411,7 @@ td.r-tx { white-space: normal; min-width: 260px; font-size: 12.5px; }
         <button type="button" role="tab" data-tab="cartera" aria-selected="true">Cartera</button>
         <button type="button" role="tab" data-tab="trading" aria-selected="false">Mesa de trading</button>
         <button type="button" role="tab" data-tab="rendimiento" aria-selected="false">Rendimiento</button>
+        <button type="button" role="tab" data-tab="aa" aria-selected="false">Asset allocation</button>
       </div>
     </section>
   </div>
@@ -622,6 +636,51 @@ td.r-tx { white-space: normal; min-width: 260px; font-size: 12.5px; }
       <div class="foot"><span id="r-foot"></span></div>
     </section>
   </div>
+  <div class="board" id="board-aa" hidden>
+    <section class="w s12" id="aa-head">
+      <div class="wh"><div><span class="tag">Asset allocation · Mapa de la cartera</span><h2 class="wt">Cómo se reparte la cartera y qué aporta cada parte</h2></div>
+        <div class="seg" role="group" aria-label="Período de la variación" id="aa-hz"></div></div>
+      <div class="tk-grid" id="aa-kpis"></div>
+    </section>
+
+    <section class="w s4">
+      <div class="wh"><div><span class="tag">Cartera global</span><h2 class="wt">Invertido y liquidez</h2></div></div>
+      <div class="r-chart" id="aa-donut"></div>
+      <div class="aa-leg" id="aa-donut-leg"></div>
+    </section>
+
+    <section class="w s8">
+      <div class="wh"><div><span class="tag">Peso vs. aporte</span><h2 class="wt" id="aa-bars-t">Lo que pesa cada clase y lo que aportó</h2></div>
+        <div class="legend"><span><i style="background:var(--muted)"></i>Peso en la cartera</span><span><i style="background:var(--up)"></i>Aporte positivo</span><span><i style="background:var(--down)"></i>Aporte negativo</span></div></div>
+      <div class="r-chart" id="aa-bars"></div>
+      <p class="note" id="aa-bars-n"></p>
+    </section>
+
+    <section class="w s8">
+      <div class="wh"><div><span class="tag">Potencial</span><h2 class="wt">Peso en la cartera vs. recorrido hasta el target</h2></div>
+        <div class="legend"><span><i style="background:var(--usa);border-radius:50%"></i>Acciones USA</span><span><i style="background:var(--loc);border-radius:50%"></i>Acciones ARG</span><span><i style="background:var(--bon);border-radius:50%"></i>Bonos</span><span>Tamaño: monto actual</span></div></div>
+      <div class="r-chart" id="aa-scatter"></div>
+      <p class="note" id="aa-scatter-n"></p>
+    </section>
+
+    <section class="w s4">
+      <div class="wh"><div><span class="tag">Concentración</span><h2 class="wt">Cuánto pesan las primeras posiciones</h2></div></div>
+      <div class="r-chart" id="aa-conc"></div>
+      <p class="note" id="aa-conc-n"></p>
+    </section>
+
+    <section class="w s12">
+      <div class="wh"><div><span class="tag">Por asset class</span><h2 class="wt">Resumen de la asignación</h2></div></div>
+      <div class="tbox"><table><thead><tr id="aa-th"></tr></thead><tbody id="aa-tb"></tbody></table></div>
+      <p class="note" id="aa-tb-n"></p>
+    </section>
+
+    <section class="w s12">
+      <div class="wh"><div><span class="tag">Sugerencias</span><h2 class="wt">Qué mirar en la asignación</h2></div></div>
+      <ol class="aa-sug" id="aa-sug"></ol>
+      <p class="note">Observaciones calculadas solo con los datos de la hoja (Mapa de la cartera, HISTORICO POR ACTIVO, targets del Panel de trading, LIQUIDEZ y CAUCIONES). Son puntos para revisar, no una recomendación de inversión.</p>
+    </section>
+  </div>
 </div>
 <div class="tip" id="tip" hidden></div>
 
@@ -802,12 +861,26 @@ function buildData(table) {
       if (c && hp != null && Math.abs(hp - c.pct) > 0.0005) avisos.push({ tipo: 'resumen', clase: name, hoja: hp, calc: c.pct });
     }
   }
+  // HISTORICO POR ACTIVO: VAR SEMANAL / VAR ULT MES / VAR ULT 3 AÑOS por activo (para la pestaña Asset allocation)
+  const hist = {};
+  const hl = findLabel(/^HISTORICO POR ACTIVO$/i);
+  if (hl) {
+    const [hi] = hl, hr = hi + 1, cols = {};
+    (rows[hr] || []).forEach((c, kk) => { const t = txt(hr, kk).toUpperCase(); if (/SEMANAL/.test(t)) cols.sem = kk; else if (/MES/.test(t)) cols.mes = kk; else if (/3\s*A/.test(t)) cols.a3 = kk; });
+    if (cols.sem != null) {
+      const ka = cols.sem - 1, val = (c) => (c && typeof c.v === 'number' ? c.v : null);
+      for (let r = hr + 1; r < rows.length && txt(r, ka); r++) {
+        const a = txt(r, ka);
+        if (!hist[a]) hist[a] = { sem: val(cell(r, cols.sem)), mes: cols.mes != null ? val(cell(r, cols.mes)) : null, a3: cols.a3 != null ? val(cell(r, cols.a3)) : null };
+      }
+    }
+  }
   const capV = (cartera.find((x) => x.concepto === 'CAPITALIZACION DE MERCADO') || {}).monto;
   const sumV = clases.reduce((s, c) => s + c.valor, 0), sumP = clases.reduce((s, c) => s + c.pct, 0);
   if (capV && Math.abs(sumP - 1) > 0.005) avisos.push({ tipo: 'cap', hoja: capV, calc: sumV, pct: sumP });
   const byName = (n) => clases.find((c) => c.nombre === n);
   return { titulo, cartera, clases: ['ACCIONES USA', 'BONOS', 'ACCIONES ARG'].map(byName).filter(Boolean), posiciones,
-    cashflow, abiertas, cerradas, dividendos, cauciones, trades, avisos, rend: parseRend(table.rend), comp: parseComparables(table.rend) || parseComparables(table) };
+    cashflow, abiertas, cerradas, dividendos, cauciones, trades, avisos, hist, rend: parseRend(table.rend), comp: parseComparables(table.rend) || parseComparables(table) };
 }
 // Hoja RENDIMIENTO: meses por año (Rendimiento nom, Inflacion nom, HITOS POR PERIODO), filas RESULTADO y tabla resumen
 const MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -2199,13 +2272,255 @@ function start(DATA, SOURCE) {
   { const [y, m] = (INF_LAST || '').split('-'); const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
     $('ic-src').textContent = 'Inflación: IPC mensual del INDEC (la serie que publica Dolarito), ' + (window.__INF && window.__INF.live ? 'leída en vivo' : 'copia guardada') +
       ', último dato ' + (m ? meses[+m - 1] + ' ' + y : '—') + '. Se compone mes a mes entre Fecha 0 y Fecha 1, prorrateando por día; los meses sin dato usan el último publicado (~). Para comparar con la TNA, la inflación del período se anualiza igual: × 365 / días.'; }
+  // ===== Pestaña ASSET ALLOCATION: análisis del Mapa de la cartera =====
+  const AA = { hz: 'sem' };
+  const AA_HZ = [{ k: 'sem', label: 'Semana', long: 'la última semana' }, { k: 'mes', label: 'Último mes', long: 'el último mes' }, { k: 'a3', label: '3 años', long: 'los últimos 3 años' }];
+  const AA_CLS = ['ACCIONES USA', 'BONOS', 'ACCIONES ARG'];
+  const pctS = (v, d = 1) => (isNum(v) ? (v * 100).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d }) + '%' : '—');
+  const ppS = (v) => (isNum(v) ? (v > 0 ? '+' : '') + (v * 100).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' pp' : '—');
+  const sgn = (v, d = 1) => (isNum(v) ? (v > 0 ? '+' : '') + pctS(v, d) : '—');
+  const AA_HIST = DATA.hist || {};
+  const histOf = (a) => AA_HIST[a] || (/D$/.test(a) && AA_HIST[a.slice(0, -1)]) || null;
+  // Potencial: target 2026 / precio actual − 1, de la primera compra ABIERTA del activo con target (en pesos)
+  const AA_UP = {};
+  DATA.trades.filter((t) => t.estado === 'ABIERTA' && !t.usd && isNum(t.target.v) && isNum(t.actual.v) && t.actual.v > 0)
+    .forEach((t) => { if (!(t.activo in AA_UP)) AA_UP[t.activo] = { up: t.target.v / t.actual.v - 1, target: t.target, actual: t.actual }; });
+  // Targets que parecen mal cargados (más de +300% o menos de −50% contra el precio actual): se avisan y no entran en los promedios
+  const AA_ODD = Object.keys(AA_UP).filter((a) => AA_UP[a].up > 3 || AA_UP[a].up < -0.5).map((a) => ({ activo: a, ...AA_UP[a] }));
+  AA_ODD.forEach((o) => { delete AA_UP[o.activo]; });
+  const AA_CAP = (DATA.cartera.find((x) => x.concepto === 'CAPITALIZACION DE MERCADO') || {}).monto;
+  const AA_LIQ = (DATA.cartera.find((x) => x.concepto === 'LIQUIDEZ') || {}).monto;
+  const AA_SUM = P.reduce((s, p) => s + (isNum(p.monto) ? p.monto : 0), 0);
+  const AP = P.filter((p) => isNum(p.monto) && p.monto > 0).map((p) => ({
+    ...p, w: isNum(p.pond) ? p.pond : p.monto / (AA_SUM || 1), h: histOf(p.activo), u: AA_UP[p.activo] || null,
+  }));
+  const AA_HAS_HIST = AP.some((p) => p.h);
+  function aaClass(n) {
+    const it = AP.filter((p) => p.clase === n);
+    const peso = it.reduce((s, p) => s + p.w, 0), monto = it.reduce((s, p) => s + p.monto, 0);
+    const per = {};
+    AA_HZ.forEach(({ k }) => {
+      const wd = it.filter((p) => p.h && isNum(p.h[k]));
+      const wc = wd.reduce((s, p) => s + p.w, 0), ap = wd.reduce((s, p) => s + p.w * p.h[k], 0);
+      per[k] = { aporte: wd.length ? ap : null, rend: wc ? ap / wc : null, cob: peso ? wc / peso : 0 };
+    });
+    const wu = it.filter((p) => p.u), wuc = wu.reduce((s, p) => s + p.w, 0);
+    return { n, it, peso, monto, per, up: wuc ? wu.reduce((s, p) => s + p.w * p.u.up, 0) / wuc : null, upCob: peso ? wuc / peso : 0, upMonto: wu.reduce((s, p) => s + p.monto * p.u.up, 0) };
+  }
+  function drawAA() {
+    const CL = AA_CLS.map(aaClass).filter((c) => c.it.length);
+    const hz = AA_HZ.find((h) => h.k === AA.hz);
+    const totAporte = CL.reduce((s, c) => s + (c.per[AA.hz].aporte || 0), 0);
+    const cobH = AP.filter((p) => p.h && isNum(p.h[AA.hz])).reduce((s, p) => s + p.w, 0);
+    const withU = AP.filter((p) => p.u), wU = withU.reduce((s, p) => s + p.w, 0);
+    const upW = wU ? withU.reduce((s, p) => s + p.w * p.u.up, 0) / wU : null;
+    const upMonto = withU.reduce((s, p) => s + p.monto * p.u.up, 0);
+    const sorted = AP.slice().sort((a, b) => b.w - a.w);
+    const top = (n) => sorted.slice(0, n).reduce((s, p) => s + p.w, 0);
+    const hhi = AP.reduce((s, p) => s + p.w * p.w, 0), effN = hhi ? 1 / hhi : 0;
+    const global = AA_SUM + (AA_LIQ || 0);
+
+    // Selector de período
+    const seg = $('aa-hz'); seg.replaceChildren(); seg.hidden = !AA_HAS_HIST;
+    AA_HZ.forEach((h) => { const b = el('button', '', h.label); b.type = 'button'; b.setAttribute('aria-pressed', String(h.k === AA.hz)); b.addEventListener('click', () => { AA.hz = h.k; drawAA(); }); seg.append(b); });
+
+    // KPIs
+    const k = $('aa-kpis'); k.replaceChildren();
+    const tile = (label, big, sub, cls) => { const d = el('div', 'tk-tile'); d.append(el('span', 'tag', label), el('span', 'big num ' + (cls || ''), big), el('span', 'note', sub)); k.append(d); };
+    tile('Cartera global', arsC(global), AA_LIQ != null ? `Invertido ${pctS(AA_SUM / global)} · Liquidez ${pctS(AA_LIQ / global)}` : 'CAPITALIZACION DE MERCADO');
+    tile('Posiciones', String(AP.length), `Diversificación equivalente a ${effN.toLocaleString('es-AR', { maximumFractionDigits: 1 })} posiciones de igual peso`);
+    tile('Top 5 concentran', pctS(top(5)), sorted.slice(0, 5).map((p) => p.activo).join(' · '));
+    if (AA_HAS_HIST) tile('Aporte · ' + hz.label, ppS(totAporte), `Suma de peso × variación. Hay dato para el ${pctS(cobH, 0)} de lo invertido`, dir(totAporte));
+    tile('Potencial a target', upW != null ? sgn(upW) : '—', upW != null ? `Ponderado, sobre el ${pctS(wU, 0)} de lo invertido que tiene target. Si todo llega: ${upMonto >= 0 ? '+' : '−'}${arsC(Math.abs(upMonto))}` : 'La hoja no tiene targets para las posiciones', dir(upW));
+
+    drawAADonut(CL, global);
+    drawAABars(CL, hz);
+    drawAAScatter(upW);
+    drawAAConc(sorted, effN);
+    drawAATable(CL);
+    drawAASug(CL, { hz, totAporte, upW, wU, upMonto, sorted, top, effN, global });
+  }
+  function drawAADonut(CL, global) {
+    const box = $('aa-donut'); box.replaceChildren();
+    const parts = CL.map((c) => ({ n: c.n, v: c.monto, col: CLS[c.n] }));
+    if (isNum(AA_LIQ) && AA_LIQ > 0) parts.push({ n: 'LIQUIDEZ', v: AA_LIQ, col: 'var(--muted)' });
+    const tot = parts.reduce((s, p) => s + p.v, 0) || 1;
+    const S = 220, R = 100, r = 66, c = S / 2;
+    const svg = svgEl('svg', { viewBox: `0 0 ${S} ${S}`, height: S, role: 'img', 'aria-label': 'Cartera global por asset class y liquidez', style: 'max-width:260px;margin:auto' });
+    let a0 = -Math.PI / 2;
+    parts.forEach((p) => {
+      const a1 = a0 + (p.v / tot) * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0, gap = 0.012;
+      const s0 = a0 + gap, s1 = Math.max(s0, a1 - gap);
+      const P1 = (ang, rad) => `${c + rad * Math.cos(ang)} ${c + rad * Math.sin(ang)}`;
+      const path = svgEl('path', { d: `M ${P1(s0, R)} A ${R} ${R} 0 ${big} 1 ${P1(s1, R)} L ${P1(s1, r)} A ${r} ${r} 0 ${big} 0 ${P1(s0, r)} Z`, fill: p.col, 'fill-opacity': p.n === 'LIQUIDEZ' ? 0.55 : 0.95 });
+      path.addEventListener('mousemove', (e) => tipRows(e, p.n, 'Cartera global', [['Monto', money(p.v)], ['% de la cartera global', pctS(p.v / tot, 2)]]));
+      path.addEventListener('mouseleave', hideTip);
+      svg.append(path); a0 = a1;
+    });
+    const t1 = svgEl('text', { x: c, y: c - 4, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 600, fill: 'var(--ink)' }); t1.textContent = arsC(global);
+    const t2 = svgEl('text', { x: c, y: c + 16, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }); t2.textContent = 'cartera global';
+    svg.append(t1, t2); box.append(svg);
+    const lg = $('aa-donut-leg'); lg.replaceChildren();
+    parts.forEach((p) => { const r0 = el('div', 'aa-li'); const i = el('i'); i.style.background = p.col; r0.append(i, el('span', '', p.n), el('b', 'num', pctS(p.v / tot))); lg.append(r0); });
+  }
+  function drawAABars(CL, hz) {
+    const box = $('aa-bars'); box.replaceChildren();
+    const W = box.clientWidth; if (!W) return;
+    const nar = W < 600;   // en pantallas angostas: etiqueta arriba, peso y aporte en filas separadas
+    const rowH = nar ? 112 : 58, m = nar ? { l: 0, r: 8, t: 22, b: 4 } : { l: 118, r: 14, t: 24, b: 10 }, H = m.t + CL.length * rowH + m.b;
+    const gapC = 28, wPeso = nar ? W - m.r : Math.round((W - m.l - m.r - gapC) * 0.42), x0A = nar ? 0 : m.l + wPeso + gapC, wAp = nar ? W - m.r : W - m.r - x0A;
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Peso y aporte por asset class' });
+    const hd = (x, txt, anchor) => { const t = svgEl('text', { x, y: 12, 'text-anchor': anchor || 'start', 'font-size': 10.5, 'font-weight': 600, fill: 'var(--muted)', 'letter-spacing': '.06em' }); t.textContent = txt; svg.append(t); };
+    const apHead = AA_HAS_HIST ? 'APORTE · ' + hz.label.toUpperCase() : 'APORTE (sin HISTORICO en la hoja)';
+    if (nar) hd(0, 'PESO  ·  ' + apHead); else { hd(m.l, 'PESO EN LA CARTERA'); hd(x0A, apHead); }
+    const maxP = Math.max(...CL.map((c) => c.peso), 0.01);
+    const aps = CL.map((c) => c.per[AA.hz].aporte).filter(isNum), lim = Math.max(1e-4, ...aps.map(Math.abs));
+    const XA = (v) => x0A + wAp / 2 + (v / lim) * (wAp / 2 - 50);
+    if (!nar) svg.append(svgEl('line', { x1: XA(0), x2: XA(0), y1: m.t - 2, y2: H - m.b, stroke: 'var(--line)' }));
+    CL.forEach((c, i) => {
+      const y = m.t + i * rowH, g = svgEl('g', {});
+      const mid = nar ? y + 40 : y + rowH / 2, midA = nar ? y + 70 : mid;
+      const lab = svgEl('text', { x: nar ? 0 : m.l - 12, y: nar ? y + 14 : mid - 3, 'text-anchor': nar ? 'start' : 'end', 'font-size': 12, 'font-weight': 600, fill: CLS[c.n] }); lab.textContent = c.n; g.append(lab);
+      const sub = svgEl('text', { x: nar ? W - m.r : m.l - 12, y: nar ? y + 14 : mid + 12, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--muted)' }); sub.textContent = c.it.length + ' posiciones'; g.append(sub);
+      if (nar) svg.append(svgEl('line', { x1: XA(0), x2: XA(0), y1: midA - 13, y2: midA + 13, stroke: 'var(--line)' }));
+      const wp = Math.max(2, (c.peso / maxP) * (wPeso - 56));
+      g.append(svgEl('rect', { x: m.l, y: mid - 9, width: wPeso - 56, height: 18, rx: 5, fill: 'var(--panel-2)' }));
+      g.append(svgEl('rect', { x: m.l, y: mid - 9, width: wp, height: 18, rx: 5, fill: CLS[c.n], 'fill-opacity': 0.9 }));
+      const pt = svgEl('text', { x: m.l + wp + 6, y: mid + 4, 'font-size': 11.5, 'font-weight': 600, fill: 'var(--ink)' }); pt.textContent = pctS(c.peso); g.append(pt);
+      const p = c.per[AA.hz];
+      if (isNum(p.aporte)) {
+        const xa = XA(p.aporte), col = p.aporte >= 0 ? 'var(--up)' : 'var(--down)';
+        g.append(svgEl('rect', { x: Math.min(XA(0), xa), y: midA - 9, width: Math.max(2, Math.abs(xa - XA(0))), height: 18, rx: 5, fill: col, 'fill-opacity': 0.9 }));
+        const at = svgEl('text', { x: p.aporte >= 0 ? xa + 6 : xa - 6, y: midA + 4, 'text-anchor': p.aporte >= 0 ? 'start' : 'end', 'font-size': 11.5, 'font-weight': 600, fill: col }); at.textContent = ppS(p.aporte); g.append(at);
+        const rt = svgEl('text', { x: XA(0), y: midA + 24, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }); rt.textContent = `la clase rindió ${sgn(p.rend)} · dato para ${pctS(p.cob, 0)} de su peso`; g.append(rt);
+      } else {
+        const nt = svgEl('text', { x: XA(0), y: midA + 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }); nt.textContent = 'sin variación en la hoja'; g.append(nt);
+      }
+      g.addEventListener('mousemove', (e) => tipRows(e, c.n, hz.label, [['Monto', money(c.monto)], ['Peso en la cartera', pctS(c.peso, 2)], ['Aporte', ppS(p.aporte), dir(p.aporte)], ['Rendimiento de la clase', sgn(p.rend, 2), dir(p.rend)], ['Peso con dato de variación', pctS(p.cob, 0)]]));
+      g.addEventListener('mouseleave', hideTip);
+      svg.append(g);
+    });
+    box.append(svg);
+    $('aa-bars-n').textContent = AA_HAS_HIST
+      ? `Aporte = peso de cada posición × su variación de ${hz.long} (HISTORICO POR ACTIVO), sumado por clase; se expresa en puntos porcentuales de la cartera invertida. Total: ${ppS(CL.reduce((s, c) => s + (c.per[AA.hz].aporte || 0), 0))}.`
+      : 'La hoja no tiene la tabla HISTORICO POR ACTIVO, así que solo se muestra el peso de cada clase.';
+  }
+  function drawAAScatter(upW) {
+    const box = $('aa-scatter'); box.replaceChildren();
+    const W = box.clientWidth; if (!W) return;
+    const pts = AP.filter((p) => p.u);
+    if (!pts.length) { box.append(el('p', 'note', 'Ninguna posición del mapa tiene target 2026 en el Panel de trading.')); $('aa-scatter-n').textContent = ''; return; }
+    const H = 340, m = { l: 52, r: 18, t: 14, b: 38 };
+    const xs = niceTicks(0, Math.max(...pts.map((p) => p.w)) * 1.08, 5), x1 = xs[xs.length - 1];
+    const yMin = Math.min(0, ...pts.map((p) => p.u.up)), ys = niceTicks(yMin, Math.max(0.05, ...pts.map((p) => p.u.up)) * 1.05, 5); if (yMin < ys[0]) ys.unshift(+(ys[0] - (ys[1] - ys[0])).toFixed(10));
+    const yLo = Math.min(ys[0], ...pts.map((p) => p.u.up)) - 0.03, yHi = Math.max(ys[ys.length - 1], ...pts.map((p) => p.u.up));
+    const X = (v) => m.l + (v / x1) * (W - m.l - m.r), Y = (v) => m.t + (1 - (v - yLo) / (yHi - yLo || 1)) * (H - m.t - m.b);
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Peso en la cartera contra recorrido hasta el target' });
+    ys.forEach((t) => { svg.append(svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), stroke: t === 0 ? 'var(--muted)' : 'var(--line)', 'stroke-dasharray': t === 0 ? '' : '2 4' })); const tx = svgEl('text', { x: m.l - 8, y: Y(t) + 4, 'text-anchor': 'end', 'font-size': 10.5, fill: 'var(--muted)' }); tx.textContent = Math.round(t * 100) + '%'; svg.append(tx); });
+    xs.forEach((t) => { const tx = svgEl('text', { x: X(t), y: H - 20, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }); tx.textContent = (t * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '%'; svg.append(tx); });
+    const ax = svgEl('text', { x: W - m.r, y: H - 4, 'text-anchor': 'end', 'font-size': 10.5, fill: 'var(--muted)' }); ax.textContent = 'peso en la cartera →'; svg.append(ax);
+    const ay = svgEl('text', { x: m.l, y: m.t - 2, 'font-size': 10.5, fill: 'var(--muted)' }); ay.textContent = '↑ recorrido hasta el target'; svg.append(ay);
+    if (isNum(upW)) {
+      svg.append(svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(upW), y2: Y(upW), stroke: 'var(--usa)', 'stroke-dasharray': '5 4', 'stroke-opacity': 0.8 }));
+      const ut = svgEl('text', { x: W - m.r - 4, y: Y(upW) - 6, 'text-anchor': 'end', 'font-size': 10.5, fill: 'var(--usa)' }); ut.textContent = 'promedio ponderado ' + sgn(upW); svg.append(ut);
+    }
+    const mx = Math.max(...pts.map((p) => p.monto));
+    const lab = new Set(pts.slice().sort((a, b) => b.monto - a.monto).slice(0, 8).concat(pts.slice().sort((a, b) => b.u.up - a.u.up).slice(0, 3)).map((p) => p.activo));
+    pts.slice().sort((a, b) => b.monto - a.monto).forEach((p) => {
+      const rr = 4 + Math.sqrt(p.monto / mx) * 14, cx = X(p.w), cy = Y(p.u.up), g = svgEl('g', {});
+      g.append(svgEl('circle', { cx, cy, r: rr, fill: `color-mix(in srgb, ${CLS[p.clase]} 55%, transparent)`, stroke: CLS[p.clase], 'stroke-width': 1.5 }));
+      if (lab.has(p.activo)) { const right = cx + rr + 50 > W; const t = svgEl('text', { x: right ? cx - rr - 4 : cx + rr + 4, y: cy + 4, 'text-anchor': right ? 'end' : 'start', 'font-size': 10.5, 'font-weight': 600, fill: 'var(--ink)' }); t.textContent = p.activo; g.append(t); }
+      g.addEventListener('mousemove', (e) => tipRows(e, p.activo, p.clase, [['Monto actual', money(p.monto)], ['Peso en la cartera', pctS(p.w, 2)], ['Precio actual', fv(p.u.actual)], ['Target 2026', fv(p.u.target)], ['Recorrido hasta el target', sgn(p.u.up, 2), dir(p.u.up)], ['Si llega al target', (p.u.up >= 0 ? '+' : '−') + money(Math.abs(p.monto * p.u.up))]]));
+      g.addEventListener('mouseleave', hideTip);
+      svg.append(g);
+    });
+    box.append(svg);
+    const sinT = AP.length - pts.length;
+    $('aa-scatter-n').textContent = `Recorrido = target 2026 ÷ precio actual − 1, con los datos de la primera compra abierta de cada activo en el Panel de trading. Arriba a la izquierda: mucho potencial y poco peso; abajo a la derecha: mucho peso y poco recorrido. ${sinT} posiciones del mapa no tienen target en la hoja (entre ellas todos los bonos) y no aparecen.`;
+  }
+  function drawAAConc(sorted, effN) {
+    const box = $('aa-conc'); box.replaceChildren();
+    const W = box.clientWidth; if (!W) return;
+    const N = sorted.length, H = 300, m = { l: 40, r: 12, t: 14, b: 34 };
+    const X = (i) => m.l + (i / N) * (W - m.l - m.r), Y = (v) => m.t + (1 - v) * (H - m.t - m.b);
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Curva de concentración de la cartera' });
+    [0, 0.25, 0.5, 0.75, 1].forEach((t) => { svg.append(svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), stroke: 'var(--line)', 'stroke-dasharray': '2 4' })); const tx = svgEl('text', { x: m.l - 6, y: Y(t) + 4, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--muted)' }); tx.textContent = t * 100 + '%'; svg.append(tx); });
+    svg.append(svgEl('line', { x1: X(0), y1: Y(0), x2: X(N), y2: Y(1), stroke: 'var(--muted)', 'stroke-dasharray': '4 4' }));
+    let cum = 0; const pts = [[X(0), Y(0)]];
+    sorted.forEach((p, i) => { cum += p.w; pts.push([X(i + 1), Y(Math.min(1, cum))]); });
+    svg.append(svgEl('path', { d: 'M ' + pts.map((q) => q.join(' ')).join(' L ') + ` L ${X(N)} ${Y(0)} Z`, fill: 'color-mix(in srgb, var(--usa) 18%, transparent)' }));
+    svg.append(svgEl('path', { d: 'M ' + pts.map((q) => q.join(' ')).join(' L '), fill: 'none', stroke: 'var(--usa)', 'stroke-width': 2 }));
+    let c2 = 0;
+    sorted.forEach((p, i) => {
+      c2 += p.w;
+      const mk = i === 0 || i === 4 || i === 9 || i === 19;
+      const hit = svgEl('circle', { cx: X(i + 1), cy: Y(Math.min(1, c2)), r: mk ? 4 : 2.5, fill: mk ? 'var(--usa)' : 'transparent', stroke: mk ? 'var(--panel)' : 'none' });
+      const cc = c2;
+      hit.addEventListener('mousemove', (e) => tipRows(e, `Top ${i + 1}`, p.activo, [['Esta posición', pctS(p.w, 2)], ['Acumulado', pctS(cc, 1)]]));
+      hit.addEventListener('mouseleave', hideTip);
+      svg.append(hit);
+      if (mk && i > 0) { const t = svgEl('text', { x: X(i + 1) + 6, y: Y(Math.min(1, cc)) + 12, 'font-size': 10.5, 'font-weight': 600, fill: 'var(--ink)' }); t.textContent = `Top ${i + 1}: ${pctS(cc, 0)}`; svg.append(t); }
+    });
+    const xt = svgEl('text', { x: W - m.r, y: H - 8, 'text-anchor': 'end', 'font-size': 10.5, fill: 'var(--muted)' }); xt.textContent = `${N} posiciones, de mayor a menor →`; svg.append(xt);
+    box.append(svg);
+    $('aa-conc-n').textContent = `La línea punteada es una cartera con todas las posiciones del mismo peso. Cuanto más se separa la curva hacia arriba, más concentrada está. Hoy equivale a ${effN.toLocaleString('es-AR', { maximumFractionDigits: 1 })} posiciones de igual peso.`;
+  }
+  function drawAATable(CL) {
+    const heads = ['Asset class', 'Monto', 'Peso cartera', 'Peso global', 'Posiciones', 'Rinde semana', 'Rinde mes', 'Rinde 3 años', 'Aporte ' + AA_HZ.find((h) => h.k === AA.hz).label.toLowerCase(), 'Potencial a target', 'Peso con target'];
+    const th = $('aa-th'); th.replaceChildren();
+    heads.forEach((h, i) => { const c = el('th', i ? 'r' : ''); const b = el('button', '', h); b.type = 'button'; b.tabIndex = -1; c.append(b); th.append(c); });
+    const tb = $('aa-tb'); tb.replaceChildren();
+    const global = AA_SUM + (AA_LIQ || 0);
+    const td = (txt, cls) => el('td', 'r ' + (cls || ''), txt);
+    CL.forEach((c) => {
+      const tr = el('tr'); const t0 = el('td'); const s = el('span', 'tkc', c.n); s.style.setProperty('--c', CLS[c.n]); t0.append(s); tr.append(t0);
+      tr.append(td(money(c.monto)), td(pctS(c.peso, 2)), td(pctS(c.monto / global, 2)), td(String(c.it.length)));
+      ['sem', 'mes', 'a3'].forEach((kk) => tr.append(td(sgn(c.per[kk].rend, 2), dir(c.per[kk].rend))));
+      tr.append(td(ppS(c.per[AA.hz].aporte), dir(c.per[AA.hz].aporte)), td(c.up != null ? sgn(c.up, 2) : '—', dir(c.up)), td(pctS(c.upCob, 0)));
+      tb.append(tr);
+    });
+    if (isNum(AA_LIQ)) { const tr = el('tr'); const t0 = el('td'); const s = el('span', 'tkc', 'LIQUIDEZ'); s.style.setProperty('--c', 'var(--muted)'); t0.append(s); tr.append(t0, td(money(AA_LIQ)), td('—'), td(pctS(AA_LIQ / global, 2))); for (let i = 0; i < 7; i++) tr.append(td('—', 'na')); tb.append(tr); }
+    $('aa-tb-n').textContent = '"Rinde" es la variación de la clase ponderada por el peso de sus posiciones con dato en HISTORICO POR ACTIVO. Peso global incluye la LIQUIDEZ.';
+  }
+  function drawAASug(CL, X) {
+    const ol = $('aa-sug'); ol.replaceChildren();
+    const add = (kind, title, body) => { const li = el('li', 'aa-s ' + kind); li.append(el('b', '', title), el('p', '', body)); ol.append(li); };
+    const cau = (DATA.cauciones || []).find((c) => c.tipo === 'tasa');
+    if (isNum(AA_LIQ) && X.global && AA_LIQ / X.global > 0.2)
+      add('warn', `La liquidez es el ${pctS(AA_LIQ / X.global)} de la cartera global`, `Son ${money(AA_LIQ)} que no siguen al mercado${cau ? ` (la caución opera a una TNA media de ${cau.f})` : ''}. Si la idea es mantenerla, conviene fijar qué parte es reserva y cuál está esperando entrada, para no diluir el rendimiento total.`);
+    const big = X.sorted[0];
+    if (big) add(X.top(5) > 0.3 ? 'warn' : 'info', `Las 5 mayores posiciones concentran el ${pctS(X.top(5))}`, `${X.sorted.slice(0, 5).map((p) => `${p.activo} ${pctS(p.w)}`).join(', ')}. La cartera se comporta como ${X.effN.toLocaleString('es-AR', { maximumFractionDigits: 1 })} posiciones de igual peso sobre ${AP.length}.`);
+    const bon = CL.find((c) => c.n === 'BONOS');
+    if (bon && bon.upCob < 0.5) add('info', `BONOS pesa ${pctS(bon.peso)} y la hoja no le da potencial`, 'No hay target ni histórico para los bonos, así que su aporte y su potencial no se pueden medir acá. Agregar una TIR o precio objetivo por bono permitiría compararlos con las acciones.');
+    if (AA_HAS_HIST) {
+      const r = CL.filter((c) => isNum(c.per[X.hz.k].rend)).sort((a, b) => b.per[X.hz.k].rend - a.per[X.hz.k].rend);
+      if (r.length >= 2) {
+        const b = r[0], w = r[r.length - 1];
+        add(b.per[X.hz.k].rend > w.per[X.hz.k].rend ? 'info' : 'warn', `En ${X.hz.long}, ${b.n} rindió ${sgn(b.per[X.hz.k].rend)} y ${w.n} ${sgn(w.per[X.hz.k].rend)}`,
+          `${b.n} pesa ${pctS(b.peso)} y aportó ${ppS(b.per[X.hz.k].aporte)}; ${w.n} pesa ${pctS(w.peso)} y aportó ${ppS(w.per[X.hz.k].aporte)}. Mirá el selector Semana / Último mes / 3 años para ver si la diferencia se sostiene en el tiempo antes de mover el peso.`);
+      }
+    }
+    const withU = AP.filter((p) => p.u), medW = withU.map((p) => p.w).sort((a, b) => a - b)[Math.floor(withU.length / 2)] || 0;
+    const opp = withU.filter((p) => p.w <= medW && p.u.up > Math.max(0.15, X.upW || 0)).sort((a, b) => b.u.up - a.u.up).slice(0, 4);
+    if (opp.length) add('good', 'Mucho recorrido con poco peso', `${opp.map((p) => `${p.activo} (${sgn(p.u.up, 0)} a target, pesa ${pctS(p.w)})`).join(', ')}. Si sus tesis siguen vigentes, son las posiciones donde un aumento de peso movería más el potencial de la cartera.`);
+    const heavyLow = withU.filter((p) => p.w > medW * 2 && p.u.up < Math.min(0.08, (X.upW || 0) / 2)).sort((a, b) => b.w - a.w).slice(0, 4);
+    if (heavyLow.length) add('warn', 'Mucho peso con poco recorrido', `${heavyLow.map((p) => `${p.activo} (pesa ${pctS(p.w)}, ${sgn(p.u.up, 0)} a target)`).join(', ')}. Vale revisar si el target sigue siendo el correcto o si parte de ese peso rinde más en otra posición.`);
+    const past = withU.filter((p) => p.u.up < 0).sort((a, b) => a.u.up - b.u.up);
+    if (past.length) add('warn', `${past.length} ${past.length === 1 ? 'posición ya superó' : 'posiciones ya superaron'} su target`, `${past.map((p) => `${p.activo} (${sgn(p.u.up, 1)})`).join(', ')}. Conviene actualizar el target 2026 o decidir si se toma ganancia.`);
+    if (isNum(AA_CAP) && Math.abs(AA_CAP - AA_SUM) / AA_SUM > 0.005) add('warn', 'El mapa no suma lo mismo que CAPITALIZACION DE MERCADO', `Las posiciones del Mapa de la cartera suman ${money(AA_SUM)} y la hoja informa ${money(AA_CAP)} (diferencia ${money(AA_SUM - AA_CAP)}). Este análisis usa la suma de las posiciones, que es la base de los % de cada una.`);
+    const odd = AA_ODD.filter((o) => AP.some((p) => p.activo === o.activo));
+    if (odd.length) add('warn', `${odd.length === 1 ? 'Un target parece' : odd.length + ' targets parecen'} mal cargado${odd.length === 1 ? '' : 's'} en la hoja`, `${odd.map((o) => `${o.activo}: target ${fv(o.target)} contra precio actual ${fv(o.actual)} (${sgn(o.up, 0)})`).join('; ')}. Se dejaron fuera del gráfico de potencial y de los promedios hasta que se corrijan.`);
+    if (isNum(X.upW)) add('info', `Si cada posición con target lo alcanza, la cartera sumaría ${X.upMonto >= 0 ? '+' : '−'}${money(Math.abs(X.upMonto))}`, `Es ${sgn(X.upMonto / AA_SUM)} sobre lo invertido y ${sgn(X.upMonto / X.global)} sobre la cartera global. Cubre el ${pctS(X.wU, 0)} de lo invertido; el resto no tiene target en la hoja.`);
+  }
+  if (!AA_HAS_HIST) AA.hz = 'sem';
   // Pestañas
   let tradingDrawn = false;
   function showTab(name) {
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
-    $('board-cartera').hidden = name !== 'cartera'; $('board-trading').hidden = name !== 'trading'; $('board-rend').hidden = name !== 'rendimiento';
+    $('board-cartera').hidden = name !== 'cartera'; $('board-trading').hidden = name !== 'trading'; $('board-rend').hidden = name !== 'rendimiento'; $('board-aa').hidden = name !== 'aa';
     $('dial').style.visibility = name === 'cartera' ? '' : 'hidden';
     if (name === 'rendimiento') drawRend();
+    else if (name === 'aa') drawAA();
     else if (name === 'trading') { if (!tradingDrawn) { drawTradingBoard(); tradingDrawn = true; } else drawScatter(); }
     else { drawMap(); drawSwarm(); }
     try { history.replaceState(null, '', '#' + name); } catch (e) {}
@@ -2213,8 +2528,9 @@ function start(DATA, SOURCE) {
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   if (location.hash === '#trading') showTab('trading');
   if (location.hash === '#rendimiento') showTab('rendimiento');
+  if (location.hash === '#aa') showTab('aa');
   let rw = innerWidth, raf;
-  addEventListener('resize', () => { if (innerWidth === rw) return; rw = innerWidth; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!$('board-cartera').hidden) { drawMap(); drawSwarm(); } else if (!$('board-rend').hidden) drawRend(); else drawScatter(); }); });
+  addEventListener('resize', () => { if (innerWidth === rw) return; rw = innerWidth; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!$('board-cartera').hidden) { drawMap(); drawSwarm(); } else if (!$('board-rend').hidden) drawRend(); else if (!$('board-aa').hidden) drawAA(); else drawScatter(); }); });
 }
 </script>
 </body>
