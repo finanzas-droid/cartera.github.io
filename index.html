@@ -335,6 +335,18 @@ td.r-tx { white-space: normal; min-width: 260px; font-size: 12.5px; }
 .tip { max-width: 360px; }
 .tip .row span:first-child { white-space: normal; }
 
+.pc-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 1080px) { .pc-grid { grid-template-columns: 1fr; } }
+.pc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+.pc-card { display: grid; gap: 8px; align-content: start; }
+.pc-hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 0 4px; border-left: 3px solid var(--c); padding-left: 10px; }
+.pc-hd b { font-size: 14px; color: var(--c); }
+.pc-card .rp-row.rp-tot b { color: var(--c); }
+.pc-card .rp-row { padding: 8px 10px; font-size: 12px; }
+.pc-card .rp-row b { font-size: 13px; white-space: nowrap; }
+.pc-card .rp-row.rp-ren b { font-size: 22px; }
+.rp-row.pc-calc { border-top: 1px dashed var(--line); border-radius: 0; font-size: 12px; }
+.rp-row.pc-calc b { font-size: 13px; }
 .rp-grid { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 18px; align-items: center; }
 @media (max-width: 820px) { .rp-grid { grid-template-columns: 1fr; } }
 .rp-table { display: grid; gap: 2px; padding: 6px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); }
@@ -595,6 +607,17 @@ td.r-tx { white-space: normal; min-width: 260px; font-size: 12.5px; }
         <div class="r-chart" id="rp-chart"></div>
       </div>
       <p class="note" id="rp-note"></p>
+    </section>
+
+    <section class="w s12" id="r-pcomp" hidden>
+      <div class="wh"><div><span class="tag">Rendimiento parcial · mes anterior vs. vigente</span><h2 class="wt" id="pc-title"></h2></div>
+        <div class="legend" id="pc-leg"></div></div>
+      <div class="tk-grid" id="pc-kpis"></div>
+      <div class="pc-grid">
+        <div class="pc-cards" id="pc-cards"></div>
+        <div class="r-chart" id="pc-chart"></div>
+      </div>
+      <p class="note" id="pc-note"></p>
     </section>
 
     <section class="w s12" id="r-comp" hidden>
@@ -953,28 +976,33 @@ function parseRend(rt) {
       break;
     }
   }
-  // SECCION RENDIMIENTO PARCIAL DEL MES: título, "PERIODO ...", y filas etiqueta / valor hasta RENDIMIENTO
-  let parcial = null;
-  for (let i = 0; i < rows.length && !parcial; i++) {
+  // SECCION RENDIMIENTO PARCIAL DEL MES: título y uno o más bloques "PERIODO ..." (mes anterior y mes vigente),
+  // cada uno con filas etiqueta / valor hasta RENDIMIENTO
+  const parciales = []; let ptitulo = '';
+  for (let i = 0; i < rows.length && !ptitulo; i++) {
     for (let k = 0; k < rows[i].length; k++) {
       if (!/^SECCION RENDIMIENTO PARCIAL/i.test(tx(i, k))) continue;
-      parcial = { titulo: tx(i, k), periodo: '', items: [] };
-      for (let j = i + 1; j < Math.min(rows.length, i + 30); j++) {
+      ptitulo = tx(i, k);
+      let cur = null;
+      for (let j = i + 1; j < Math.min(rows.length, i + 60); j++) {
         // solo las columnas de la sección (desde la del título hacia la derecha), no la tabla de meses de la izquierda
         const cells = rows[j].map((c, kk) => ({ kk, t: tx(j, kk), c: cv(j, kk) })).filter((x) => x.t && x.kk >= k - 1);
         if (!cells.length) continue;
         const per = cells.find((x) => /^PERIODO\b/i.test(x.t));
-        if (per) { parcial.periodo = per.t; continue; }
+        if (per) { cur = { titulo: ptitulo, periodo: per.t, items: [] }; parciales.push(cur); continue; }
         const lab = cells.find((x) => typeof x.c.v !== 'number');
         const val = lab && cells.find((x) => x.kk > lab.kk && typeof x.c.v === 'number');
         if (!lab || !val) continue;
-        parcial.items.push({ label: lab.t, cell: val.c });
-        if (/^RENDIMIENTO/i.test(lab.t)) break;
+        if (!cur) { cur = { titulo: ptitulo, periodo: '', items: [] }; parciales.push(cur); }
+        cur.items.push({ label: lab.t, cell: val.c });
+        if (/^RENDIMIENTO/i.test(lab.t)) cur = null;
       }
       break;
     }
   }
-  return { months, years, summary, total, heads, sHeads, parcial };
+  const pOk = parciales.filter((b) => b.items.length);
+  const parcial = pOk.length ? pOk[pOk.length - 1] : null;   // el último bloque es el mes vigente
+  return { months, years, summary, total, heads, sHeads, parcial, parciales: pOk };
 }
 function boot(table, source) {
   let DATA;
@@ -1912,6 +1940,95 @@ function start(DATA, SOURCE) {
   const mLabel = (m) => MES3[m.month] + ' ' + String(m.year).slice(2);
   const mFull = (m) => m.label.charAt(0).toUpperCase() + m.label.slice(1).toLowerCase() + ' ' + m.year;
 
+  // MES ANTERIOR vs. MES VIGENTE: los dos últimos bloques PERIODO de la SECCION RENDIMIENTO PARCIAL DEL MES
+  function drawParcialComp() {
+    const sec = $('r-pcomp'), L = (RD && RD.parciales) || [];
+    if (L.length < 2) { sec.hidden = true; return; }
+    sec.hidden = false;
+    const A = L[L.length - 2], B = L[L.length - 1];
+    const nice = (p) => (p.periodo ? p.periodo.charAt(0) + p.periodo.slice(1).toLowerCase() : 'Período');
+    const mes = (p) => nice(p).replace(/^periodo\s+/i, '');
+    const KEYS = [
+      { k: 'ini', re: /^CAP\.? INICIAL/i, name: 'Capital inicial' },
+      { k: 'ing', re: /^INGRESOS/i, name: 'Ingresos' },
+      { k: 'egr', re: /^EGRESOS/i, name: 'Egresos' },
+      { k: 'fin', re: /^CAP\.? (ACTUAL|FINAL)/i, name: 'Capital final / actual' },
+    ];
+    const pick = (p) => {
+      const o = {}; KEYS.forEach((x) => { o[x.k] = p.items.find((it) => x.re.test(it.label)) || null; });
+      o.ren = p.items.find((it) => /^RENDIMIENTO/i.test(it.label)) || null;
+      const v = (it) => (it ? rv(it.cell) : null);
+      o.res = isNum(v(o.fin)) && isNum(v(o.ini)) ? v(o.fin) - v(o.ini) : null;
+      return o;
+    };
+    const a = pick(A), b = pick(B);
+    $('pc-title').textContent = `${mes(A)} cerrado vs. ${mes(B)} en curso`;
+    const colA = 'var(--loc)', colB = 'var(--usa)';
+    $('pc-leg').replaceChildren(...[[mes(A) + ' (mes anterior)', colA], [mes(B) + ' (vigente)', colB]].map(([t, c]) => { const s = el('span'); const i = el('i'); i.style.background = c; s.append(i, t); return s; }));
+
+    // Cuadros, tal como figuran en la hoja
+    const cards = $('pc-cards'); cards.replaceChildren();
+    [[A, a, colA, 'Mes anterior'], [B, b, colB, 'Mes vigente']].forEach(([p, o, c, tag]) => {
+      const box = el('div', 'pc-card'); box.style.setProperty('--c', c);
+      const hd = el('div', 'pc-hd'); hd.append(el('span', 'tag', tag), el('b', '', nice(p))); box.append(hd);
+      const t = el('div', 'rp-table');
+      p.items.forEach((it) => {
+        const isRen = it === o.ren, isFin = it === o.fin;
+        const r = el('div', 'rp-row' + (isRen ? ' rp-ren' : isFin ? ' rp-tot' : ''));
+        r.append(el('span', '', it.label), el('b', isRen ? dir(rv(it.cell)) : '', fv(it.cell)));
+        t.append(r);
+      });
+      if (isNum(o.res)) { const r = el('div', 'rp-row pc-calc'); r.append(el('span', '', 'Resultado del período (calculado)'), el('b', dir(o.res), (o.res >= 0 ? '+' : '−') + ars(Math.abs(o.res)).replace('-', ''))); t.append(r); }
+      box.append(t); cards.append(box);
+    });
+
+    // Rendimiento: comparación directa
+    const k = $('pc-kpis'); k.replaceChildren();
+    const ra = a.ren ? rv(a.ren.cell) : null, rb = b.ren ? rv(b.ren.cell) : null;
+    const tile = (label, big, sub, cls) => { const d = el('div', 'tk-tile'); d.append(el('span', 'tag', label), el('span', 'big num ' + (cls || ''), big), el('span', 'note', sub)); k.append(d); };
+    tile('Rendimiento ' + mes(A), a.ren ? fv(a.ren.cell) : '—', 'Mes cerrado, según la hoja', dir(ra));
+    tile('Rendimiento ' + mes(B), b.ren ? fv(b.ren.cell) : '—', 'Parcial del mes en curso, según la hoja', dir(rb));
+    if (isNum(ra) && isNum(rb)) tile('Diferencia', pp1(rb - ra), `${mes(B)} contra ${mes(A)}`, dir(rb - ra));
+    if (isNum(a.res) && isNum(b.res)) tile('Resultado del período', (b.res >= 0 ? '+' : '−') + arsC(Math.abs(b.res)), `${mes(A)}: ${(a.res >= 0 ? '+' : '−') + arsC(Math.abs(a.res))} · capital final − inicial`, dir(b.res));
+
+    // Gráfico: barras agrupadas por concepto (montos de la hoja; egresos en valor absoluto)
+    const box = $('pc-chart'); box.replaceChildren();
+    const W = box.clientWidth; if (!W) return;
+    const rowsC = KEYS.map((x) => ({ name: x.name, A: a[x.k], B: b[x.k], abs: x.k === 'egr' }))
+      .filter((r) => (r.A && isNum(rv(r.A.cell))) || (r.B && isNum(rv(r.B.cell))));
+    const val = (r, s) => { const it = r[s]; const v = it ? rv(it.cell) : null; return isNum(v) ? (r.abs ? Math.abs(v) : v) : null; };
+    const nar = W < 560, rowH = 54, m = { l: nar ? 8 : 176, r: 86, t: 8, b: 26 }, H = m.t + rowsC.length * rowH + m.b;
+    const all = rowsC.flatMap((r) => [val(r, 'A'), val(r, 'B')]).filter(isNum);
+    const lo = Math.min(0, ...all), hi = Math.max(0, ...all);
+    const ticks = niceTicks(lo, hi, Math.max(3, Math.floor((W - m.l - m.r) / 110)));
+    const d0 = Math.min(lo, ticks[0]), d1 = Math.max(hi, ticks[ticks.length - 1]);
+    const X = (v) => m.l + ((v - d0) / (d1 - d0 || 1)) * (W - m.l - m.r);
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': `Comparación ${mes(A)} y ${mes(B)}` });
+    ticks.forEach((t) => {
+      svg.append(svgEl('line', { x1: X(t), x2: X(t), y1: m.t, y2: H - m.b, stroke: t === 0 ? 'var(--muted)' : 'var(--line)', 'stroke-dasharray': t === 0 ? '' : '2 4' }));
+      const tx = svgEl('text', { x: X(t), y: H - 8, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }); tx.textContent = arsC(t); svg.append(tx);
+    });
+    rowsC.forEach((r, i) => {
+      const y = m.t + i * rowH, g = svgEl('g', {});
+      if (r.calc) g.append(svgEl('line', { x1: 0, x2: W, y1: y - 3, y2: y - 3, stroke: 'var(--line)', 'stroke-dasharray': '3 3' }));
+      const lb = svgEl('text', nar ? { x: m.l, y: y + 11, 'font-size': 10.5, 'font-weight': 600, fill: 'var(--muted)' } : { x: m.l - 12, y: y + rowH / 2 + 4, 'text-anchor': 'end', 'font-size': 11.5, 'font-weight': 600, fill: 'var(--ink)' });
+      lb.textContent = r.name + (r.abs ? ' (valor absoluto)' : r.calc ? ' (calculado)' : ''); g.append(lb);
+      [['A', colA, nar ? 16 : 10], ['B', colB, nar ? 32 : 28]].forEach(([s, c, off]) => {
+        const v = val(r, s); if (!isNum(v)) return;
+        const x0 = X(0), x1 = X(v), by = y + off, bh = 14;
+        g.append(svgEl('rect', { x: Math.min(x0, x1), y: by, width: Math.max(2, Math.abs(x1 - x0)), height: bh, rx: 4, fill: c, 'fill-opacity': r.calc ? 0.55 : 0.9, stroke: r.calc ? c : 'none', 'stroke-dasharray': r.calc ? '3 2' : '' }));
+        const t = svgEl('text', { x: v >= 0 ? x1 + 6 : x1 - 6, y: by + 11, 'text-anchor': v >= 0 ? 'start' : 'end', 'font-size': 10.5, 'font-weight': 600, fill: 'var(--ink)' });
+        t.textContent = (v < 0 ? '−' : '') + arsC(Math.abs(v)); g.append(t);
+      });
+      const rowsT = [[mes(A), r.calc ? (isNum(a.res) ? ars(a.res) : '—') : r.A ? fv(r.A.cell) : '—'], [mes(B), r.calc ? (isNum(b.res) ? ars(b.res) : '—') : r.B ? fv(r.B.cell) : '—']];
+      if (isNum(val(r, 'A')) && isNum(val(r, 'B'))) { const d = val(r, 'B') - val(r, 'A'); rowsT.push(['Diferencia', (d >= 0 ? '+' : '−') + ars(Math.abs(d)).replace('-', ''), dir(d)]); }
+      g.addEventListener('mousemove', (e) => tipRows(e, r.name, r.calc ? 'calculado: capital final − inicial' : 'hoja', rowsT));
+      g.addEventListener('mouseleave', hideTip);
+      svg.append(g);
+    });
+    box.append(svg);
+    $('pc-note').textContent = `Se toman los dos últimos bloques PERIODO de la ${A.titulo || 'sección'} de la hoja: el anterior es el mes cerrado y el último el vigente. Egresos se grafican en valor absoluto para comparar su tamaño. "Resultado del período" = capital final o actual − capital inicial de cada mes.`;
+  }
   // SECCION RENDIMIENTO PARCIAL DEL MES: cuadro con los valores de la hoja + puente del capital
   function drawParcial() {
     const sec = $('r-parcial'), P = RD && RD.parcial;
@@ -1920,7 +2037,7 @@ function start(DATA, SOURCE) {
     $('rp-tag').textContent = P.titulo;
     $('rp-per').textContent = P.periodo ? P.periodo.charAt(0) + P.periodo.slice(1).toLowerCase() : 'Período en curso';
     const get = (re) => P.items.find((x) => re.test(x.label));
-    const ini = get(/^CAP\.? INICIAL/i), ing = get(/^INGRESOS/i), egr = get(/^EGRESOS/i), act = get(/^CAP\.? ACTUAL/i), ren = get(/^RENDIMIENTO/i);
+    const ini = get(/^CAP\.? INICIAL/i), ing = get(/^INGRESOS/i), egr = get(/^EGRESOS/i), act = get(/^CAP\.? (ACTUAL|FINAL)/i), ren = get(/^RENDIMIENTO/i);
 
     // Cuadro, tal como figura en la hoja
     const tb = $('rp-table'); tb.replaceChildren();
@@ -1970,7 +2087,7 @@ function start(DATA, SOURCE) {
       const valTxt = s.calc != null ? (s.calc >= 0 ? '+' : '−') + arsC(Math.abs(s.calc)) : arsC(Math.abs(rv(s.cell)));
       const vt = svgEl('text', { x: cx, y: Y(top) - 7, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: 'var(--ink)' }); vt.textContent = valTxt; g.append(vt);
       label2(g, cx, s.k);
-      g.addEventListener('mousemove', (e) => tipRows(e, s.k, s.calc != null ? 'calculado' : 'hoja', [[s.calc != null ? 'CAP ACTUAL PARCIAL − ' + ini.label : 'Monto', s.calc != null ? ars(s.calc) : fv(s.cell), s.calc != null ? dir(s.calc) : '']]));
+      g.addEventListener('mousemove', (e) => tipRows(e, s.k, s.calc != null ? 'calculado' : 'hoja', [[s.calc != null ? act.label + ' − ' + ini.label : 'Monto', s.calc != null ? ars(s.calc) : fv(s.cell), s.calc != null ? dir(s.calc) : '']]));
       g.addEventListener('mouseleave', hideTip);
       svg.append(g);
     });
@@ -1995,7 +2112,7 @@ function start(DATA, SOURCE) {
       });
     }
     box.append(svg);
-    $('rp-note').textContent = 'Valores de la hoja. "Resultado del período" se calcula: CAP ACTUAL PARCIAL − ' + ini.label + '. El eje del capital no empieza en cero para que se vea la variación; INGRESOS y EGRESOS se muestran aparte, en su propia escala desde cero.';
+    $('rp-note').textContent = 'Valores de la hoja. "Resultado del período" se calcula: ' + act.label + ' − ' + ini.label + '. El eje del capital no empieza en cero para que se vea la variación; INGRESOS y EGRESOS se muestran aparte, en su propia escala desde cero.';
   }
 
   // RENDIMIENTO <MES> COMPARABLES: la cartera frente a cada activo de la tabla
@@ -2065,6 +2182,7 @@ function start(DATA, SOURCE) {
 
   function drawRend() {
     drawParcial();
+    drawParcialComp();
     drawComp();
     const empty = $('r-empty');
     if (!RD || !RD.months.length) { empty.hidden = false; return; }
