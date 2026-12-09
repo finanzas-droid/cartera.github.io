@@ -976,32 +976,36 @@ function parseRend(rt) {
       break;
     }
   }
-  // SECCION RENDIMIENTO PARCIAL DEL MES: título y uno o más bloques "PERIODO ..." (mes anterior y mes vigente),
-  // cada uno con filas etiqueta / valor hasta RENDIMIENTO
-  const parciales = []; let ptitulo = '';
-  for (let i = 0; i < rows.length && !ptitulo; i++) {
-    for (let k = 0; k < rows[i].length; k++) {
-      if (!/^SECCION RENDIMIENTO PARCIAL/i.test(tx(i, k))) continue;
-      ptitulo = tx(i, k);
-      let cur = null;
-      for (let j = i + 1; j < Math.min(rows.length, i + 60); j++) {
-        // solo las columnas de la sección (desde la del título hacia la derecha), no la tabla de meses de la izquierda
-        const cells = rows[j].map((c, kk) => ({ kk, t: tx(j, kk), c: cv(j, kk) })).filter((x) => x.t && x.kk >= k - 1);
-        if (!cells.length) continue;
-        const per = cells.find((x) => /^PERIODO\b/i.test(x.t));
-        if (per) { cur = { titulo: ptitulo, periodo: per.t, items: [] }; parciales.push(cur); continue; }
-        const lab = cells.find((x) => typeof x.c.v !== 'number');
-        const val = lab && cells.find((x) => x.kk > lab.kk && typeof x.c.v === 'number');
-        if (!lab || !val) continue;
-        if (!cur) { cur = { titulo: ptitulo, periodo: '', items: [] }; parciales.push(cur); }
-        cur.items.push({ label: lab.t, cell: val.c });
-        if (/^RENDIMIENTO/i.test(lab.t)) cur = null;
+  // SECCION RENDIMIENTO PARCIAL DEL MES: bloques "PERIODO <MES>" en cualquier lugar de la hoja (p. ej. noviembre en F–H y
+  // diciembre en P–R). Cada bloque: filas etiqueta / valor debajo del título hasta RENDIMIENTO.
+  let ptitulo = '';
+  for (let i = 0; i < rows.length && !ptitulo; i++) for (let k = 0; k < rows[i].length; k++) if (/^SECCION RENDIMIENTO PARCIAL/i.test(tx(i, k))) { ptitulo = tx(i, k); break; }
+  const reMes = new RegExp('^PERIODO[ ]+(' + MESES_ES.join('|') + ')(?![a-z])', 'i');
+  const parciales = [];
+  for (let i = 0; i < rows.length; i++) {
+    for (let c = 0; c < rows[i].length; c++) {
+      const m = reMes.exec(low(tx(i, c)).toUpperCase());
+      if (!m) continue;
+      const blk = { titulo: ptitulo || 'SECCION RENDIMIENTO PARCIAL DEL MES', periodo: tx(i, c), mes: MESES_ES.indexOf(m[1].toLowerCase()), items: [] };
+      for (let j = i + 1; j < Math.min(rows.length, i + 14); j++) {
+        // columnas cercanas al título del bloque: el valor es el número más a la derecha y la etiqueta, el texto más cercano a su izquierda
+        const cells = (rows[j] || []).map((x, kk) => ({ kk, t: tx(j, kk), c: cv(j, kk) })).filter((x) => x.t && x.kk >= c - 3 && x.kk <= c + 3);
+        if (cells.some((x) => reMes.test(low(x.t).toUpperCase()))) break;
+        const nums = cells.filter((x) => typeof x.c.v === 'number');
+        const val = nums[nums.length - 1];
+        const lab = val && cells.filter((x) => x.kk < val.kk && typeof x.c.v !== 'number').pop();
+        if (!lab) continue;
+        blk.items.push({ label: lab.t, cell: val.c });
+        if (/^RENDIMIENTO/i.test(lab.t)) break;
       }
-      break;
+      if (blk.items.length) parciales.push(blk);
     }
   }
-  const pOk = parciales.filter((b) => b.items.length);
-  const parcial = pOk.length ? pOk[pOk.length - 1] : null;   // el último bloque es el mes vigente
+  // Orden cronológico (si están diciembre y enero juntos, enero va después)
+  const wrap = parciales.some((b) => b.mes === 11) && parciales.some((b) => b.mes === 0);
+  parciales.sort((a, b) => (a.mes + (wrap && a.mes < 6 ? 12 : 0)) - (b.mes + (wrap && b.mes < 6 ? 12 : 0)));
+  const pOk = parciales;
+  const parcial = pOk.length ? pOk[pOk.length - 1] : null;   // el último mes es el vigente
   return { months, years, summary, total, heads, sHeads, parcial, parciales: pOk };
 }
 function boot(table, source) {
