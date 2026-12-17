@@ -267,6 +267,38 @@ tr.closed td { color: var(--muted); }
 .out-btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-style: solid; border-color: var(--ink); }
 .br { position: relative; overflow: hidden; }
 .br::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #009c3b 0 50%, #ffdf00 50% 75%, #002776 75%); }
+.cm::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #d4af37 0 40%, #8bd450 40% 70%, #c8743c 70%); }
+.cm { position: relative; overflow: hidden; }
+.trade { gap: 12px; padding: 16px 16px 14px; align-content: start; justify-content: flex-start; }
+.trade .wh { flex-wrap: nowrap; align-items: baseline; }
+.tr-desde { font-family: var(--f-mono); font-size: 11px; white-space: nowrap; }
+.tr-body { display: grid; gap: 10px; align-content: start; }
+.tr-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tr-k { display: grid; align-content: start; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); min-width: 0; }
+.tr-k b { font: 600 15px/1.1 var(--f-mono); overflow-wrap: anywhere; }
+.tr-k .note { font-size: 11px; }
+.tr-list { display: grid; gap: 6px; }
+.tr-row { display: grid; grid-template-columns: 70px 66px minmax(0, 1fr) 118px; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); min-width: 0; transition: border-color .15s; }
+.tr-row:hover { border-color: var(--muted); }
+.tr-tk { display: flex; align-items: center; gap: 7px; font: 600 14px/1 var(--f-mono); }
+.tr-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.tr-dot.on { background: var(--up); box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 20%, transparent); }
+.tr-var { font-family: var(--f-display); font-size: 21px; line-height: 1; white-space: nowrap; }
+.tr-mid { display: grid; gap: 6px; min-width: 0; }
+.tr-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-meta b { font-family: var(--f-mono); font-weight: 600; color: var(--ink); }
+.tr-res { text-align: right; font: 600 12.5px/1.25 var(--f-mono); white-space: nowrap; }
+.tr-res small { display: block; font: 500 10.5px/1.2 var(--f-body); color: var(--muted); }
+.tr-row.soon { background: transparent; border-style: dashed; }
+.tr-row.soon .tr-tk { color: var(--muted); }
+.tr-soon { grid-column: 2 / -1; font-size: 11.5px; color: var(--muted); }
+.tr-pie { grid-column: span 12; margin-top: -6px; padding: 0 4px; }
+@media (max-width: 560px) {
+  .trade .wh { flex-wrap: wrap; } .tr-desde { white-space: normal; }
+  .tr-k b { font-size: 13px; overflow-wrap: normal; white-space: nowrap; }
+  .tr-kpis { grid-template-columns: 1fr 1fr; } .tr-kpis .tr-k:last-child { grid-column: span 2; }
+  .tr-row { grid-template-columns: 64px 1fr auto; } .tr-mid { grid-column: 1 / -1; grid-row: 2; }
+}
 .br-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
 .br-card { display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); min-width: 0; }
 .br-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -521,13 +553,22 @@ td.r-tx { white-space: normal; min-width: 260px; font-size: 12.5px; }
       <div class="tk-grid" id="t-kpis"></div>
     </section>
 
-    <section class="w s12 br" id="t-brasil">
+    <section class="w s6 trade br" id="t-brasil">
       <div class="wh">
         <div><span class="tag">TRADE BRASIL</span><h2 class="wt">EWZ · NU · PBR · ITUB</h2></div>
-        <p class="note">Operaciones de la hoja con estos activos, separadas del resto de la mesa. Resultado y peso se calculan con Cantidad y precios de la hoja.</p>
+        <span class="note tr-desde" id="br-desde"></span>
       </div>
-      <div id="br-body" style="display:grid;gap:14px"></div>
+      <div class="tr-body" id="br-body"></div>
     </section>
+
+    <section class="w s6 trade cm" id="t-commodities">
+      <div class="wh">
+        <div><span class="tag">TRADE COMMODITIES</span><h2 class="wt">GLD · URA · COPX</h2></div>
+        <span class="note tr-desde" id="cm-desde"></span>
+      </div>
+      <div class="tr-body" id="cm-body"></div>
+    </section>
+    <p class="note tr-pie">Trades separados del resto de la mesa. Resultado, peso y TNA salen de Cantidad, precios y fechas de la hoja; pasá el mouse por un activo para ver el detalle de cada compra.</p>
 
     <section class="w s12" id="t-libro">
       <div class="wh"><div><span class="tag">Posiciones ABIERTAS por activo</span><h2 class="wt">Compras consolidadas, con el camino al target</h2></div>
@@ -1482,10 +1523,15 @@ function start(DATA, SOURCE) {
   }
 
   // ===== Trading desk (Google Sheets) =====
-  // TRADE BRASIL: estos activos se muestran en su propio panel y no se mezclan con el resto de la mesa
-  const BR_TICKERS = ['EWZ', 'NU', 'PBR', 'ITUB'];
-  const isBR = (t) => BR_TICKERS.includes(t.activo.toUpperCase());
-  const BR = DATA.trades.filter(isBR);
+  // TRADES aparte (TRADE BRASIL, TRADE COMMODITIES): sus activos se muestran en su propio panel y no se mezclan
+  // con el resto de la mesa. "proximos": activos que todavía no se compraron; se muestran como lugar reservado.
+  const TRADES = [
+    { id: 'br', tickers: ['EWZ', 'NU', 'PBR', 'ITUB'], proximos: [] },
+    { id: 'cm', tickers: ['GLD', 'URA', 'COPX'], proximos: ['COPX'] },
+  ];
+  const TR_TK = new Set(TRADES.flatMap((x) => x.tickers));
+  const isBR = (t) => TR_TK.has(t.activo.toUpperCase());
+  const BR = DATA.trades.filter(isBR);   // operaciones de todos los trades aparte
   const T = DATA.trades.filter((t) => !isBR(t));
   const ars = (x) => (x < 0 ? '-' : '') + '$' + Math.abs(x).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const arsC = (x) => (x < 0 ? '-' : '') + '$' + new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 }).format(Math.abs(x));
@@ -1532,7 +1578,7 @@ function start(DATA, SOURCE) {
     tile('Tasa de acierto', pct(wins / CLOSED.length), wins + ' de ' + CLOSED.length + ' cerradas con Var positiva', '', wins / CLOSED.length);
     tile('Upside a target', pct(upT), 'Abiertas con target, ponderado por valor', upT >= 0 ? 'up' : 'down');
     const usd = T.filter((t) => t.usd).length;
-    $('t-kpi-note').textContent = 'Montos calculados con los datos de la hoja.' + (BR.length ? ' No incluye TRADE BRASIL (panel aparte).' : '') + (usd ? ` Se excluyen ${usd} operaciones cotizadas en USD de los totales en pesos.` : '');
+    $('t-kpi-note').textContent = 'Montos calculados con los datos de la hoja.' + (BR.length ? ' No incluye TRADE BRASIL ni TRADE COMMODITIES (paneles aparte).' : '') + (usd ? ` Se excluyen ${usd} operaciones cotizadas en USD de los totales en pesos.` : '');
   }
 
   // ===== Inflación (INDEC, mensual) =====
@@ -1855,75 +1901,84 @@ function start(DATA, SOURCE) {
   document.querySelectorAll('#t-ymode button').forEach((b) => b.addEventListener('click', () => {
     TS.yK = b.dataset.y; document.querySelectorAll('#t-ymode button').forEach((o) => o.setAttribute('aria-pressed', String(o === b))); drawScatter();
   }));
-  // ===== TRADE BRASIL =====
-  function drawBrasil() {
-    const box = $('br-body'); box.replaceChildren();
-    if (!BR.length) { box.append(el('p', 'note', 'La hoja no tiene operaciones de ' + BR_TICKERS.join(', ') + '.')); return; }
+  // ===== TRADES aparte (Brasil, Commodities): bloque compacto =====
+  function drawTrade(cfg) {
+    const box = $(cfg.id + '-body'); box.replaceChildren();
+    const ops = BR.filter((t) => cfg.tickers.includes(t.activo.toUpperCase()));
     const money2 = (x) => x.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const G = BR_TICKERS.map((tk) => {
-      const lots = BR.filter((t) => t.activo.toUpperCase() === tk);
-      if (!lots.length) return null;
+    const G = cfg.tickers.map((tk) => {
+      const lots = ops.filter((t) => t.activo.toUpperCase() === tk);
+      if (!lots.length) return cfg.proximos.includes(tk) ? { tk, soon: true } : null;
       const u = lots.filter(usable);
       const q = u.reduce((s, t) => s + t.cant.v, 0), inv = u.reduce((s, t) => s + lotInv(t), 0), val = u.reduce((s, t) => s + lotVal(t), 0);
       const one = lots.length === 1 ? lots[0] : null;
+      const ret = inv ? val / inv - 1 : null;
+      // TNA: la de la hoja si es una sola compra; con varias, rendimiento anualizado por los días promedio
+      // (ponderados por lo invertido). Con menos de un día no se anualiza.
+      let tna = null, tnaTxt = '—';
+      if (one && ok(one.tna)) { tna = one.tna.v; tnaTxt = fv(one.tna); }
+      else if (inv) {
+        const d = u.reduce((s, t) => s + lotInv(t) * (lotDays(t) || 0), 0) / inv;
+        if (d >= 1) { tna = ret * 365 / d; tnaTxt = pct(tna); }
+      }
       const f1 = Math.min(...lots.map((t) => t.f1.v || Infinity));
-      return { tk, lots, one, q, inv, val, pnl: val - inv, ret: inv ? val / inv - 1 : null, actual: lots[0].actual,
+      return { tk, lots, one, u, q, inv, val, pnl: val - inv, ret, tna, tnaTxt, actual: lots[0].actual,
+        varTxt: one && ok(one.var) ? fv(one.var) : pct(ret), varV: one && ok(one.var) ? one.var.v : ret,
         estado: lots.some((t) => t.estado === 'ABIERTA') ? 'ABIERTA' : 'CERRADA', f1 };
     }).filter(Boolean);
-    const inv = G.reduce((s, g) => s + g.inv, 0), val = G.reduce((s, g) => s + g.val, 0), pnl = val - inv;
-    const f1 = Math.min(...G.map((g) => g.f1));
-    const desde = BR.find((t) => t.f1.v === f1);
+    const R = G.filter((g) => !g.soon);
+    const desdeEl = $(cfg.id + '-desde');
+    if (!R.length) {
+      desdeEl.textContent = '';
+      box.append(el('p', 'note', 'La hoja todavía no tiene operaciones de ' + cfg.tickers.join(', ') + '.'));
+    }
+    const inv = R.reduce((s, g) => s + g.inv, 0), val = R.reduce((s, g) => s + g.val, 0), pnl = val - inv;
+    if (R.length) {
+      const f1 = Math.min(...R.map((g) => g.f1));
+      const desde = ops.find((t) => t.f1.v === f1);
+      const abiertas = R.filter((g) => g.estado === 'ABIERTA').length;
+      desdeEl.textContent = R.length + ' activos · ' + abiertas + ' abiertos · desde ' + (desde ? fv(desde.f1) : '—');
+      // Resumen del trade
+      const k = el('div', 'tr-kpis');
+      const kp = (label, big, sub, cls) => { const d = el('div', 'tr-k'); d.append(el('span', 'tag', label), el('b', cls || '', big), el('span', 'note', sub)); k.append(d); };
+      kp('Invertido', ars(inv), 'Cantidad × Precio compra');
+      kp('Valor actual', ars(val), 'Capitalización de la hoja');
+      kp('Resultado', ars(pnl), pct(inv ? val / inv - 1 : null) + ' sobre lo invertido', dir(pnl));
+      box.append(k);
+    }
 
-    // Resumen del trade
-    const k = el('div', 'tk-grid');
-    const tile = (label, big, sub, cls) => { const d = el('div', 'tk-tile'); d.append(el('span', 'tag', label), el('span', 'big num ' + (cls || ''), big), el('span', 'note', sub)); k.append(d); };
-    tile('Capital invertido', ars(inv), 'Cantidad × Precio compra');
-    tile('Valor actual', ars(val), 'Capitalizacion actual de la hoja');
-    tile('Resultado', ars(pnl), pct(val / inv - 1) + ' sobre lo invertido', dir(pnl));
-    tile('Posiciones', String(G.length), G.filter((g) => g.estado === 'ABIERTA').length + ' abiertas · desde ' + (desde ? fv(desde.f1) : '—'));
-    box.append(k);
-
-    // Tarjeta por activo
-    const grid = el('div', 'br-grid');
+    // Una fila por activo: Var, aporte al resultado (barra), TNA, peso y resultado
+    const list = el('div', 'tr-list');
+    const mx = Math.max(1, ...R.map((g) => Math.abs(g.pnl)));
     G.forEach((g) => {
-      const c = el('div', 'br-card');
-      const top = el('div', 'br-top');
-      top.append(el('span', 'br-tk', g.tk), el('span', 'state ' + (g.estado === 'ABIERTA' ? 'on' : 'off'), g.estado));
-      const v = g.one ? g.one.var : null;
-      const big = el('div', 'br-big ' + dir(v ? v.v : g.ret), v ? fv(v) : pct(g.ret));
-      const sub = el('span', 'note', 'Var' + (g.one ? '' : ' (calculada, ' + g.lots.length + ' compras)'));
-      const rows = el('div', 'br-rows');
-      const row = (kk, vv, cls) => { const r = el('div'); r.append(el('span', '', kk), el('b', cls || '', vv)); rows.append(r); };
-      row('Cantidad', g.one ? fv(g.one.cant) : qty(g.q));
-      row('Precio compra', g.one ? fv(g.one.compra) : money2(g.inv / g.q));
-      row('Precio actual', fv(g.actual));
-      row('Capitalizacion actual', g.one ? fv(g.one.cap) : ars(g.val));
-      row('TNA', g.one ? fv(g.one.tna) : '—', g.one ? dir(g.one.tna.v) : '');
-      row('Resultado', ars(g.pnl), dir(g.pnl));
-      row('Fecha 0 → Fecha 1', g.one ? fv(g.one.f1) + ' → ' + fv(g.one.f2) : '—');
+      const r = el('div', 'tr-row' + (g.soon ? ' soon' : ''));
+      const tk = el('span', 'tr-tk'); tk.append(el('i', 'tr-dot' + (!g.soon && g.estado === 'ABIERTA' ? ' on' : '')), document.createTextNode(g.tk));
+      if (g.soon) { r.append(tk, el('span', 'tr-soon', 'Próximamente · se suma al trade cuando la hoja tenga su compra')); list.append(r); return; }
       const w = inv ? g.inv / inv : 0;
-      const pw = el('div', 'br-w'); const bar = el('span'); const i = el('i'); i.style.width = w * 100 + '%'; bar.append(i);
-      pw.append(el('span', 'note', 'Peso en el trade ' + pct(w)), bar);
-      c.append(top, big, sub, rows, pw);
-      if (g.one) bindLot(c, g.one);
-      grid.append(c);
+      const mid = el('div', 'tr-mid');
+      const tr = el('span', 'br-ap-track'); const b = el('i'); b.style.width = (Math.abs(g.pnl) / mx) * 50 + '%';
+      b.style[g.pnl >= 0 ? 'left' : 'right'] = '50%'; b.style.background = g.pnl >= 0 ? 'var(--up)' : 'var(--down)'; tr.append(b);
+      const meta = el('span', 'tr-meta');
+      const fechas = g.one ? fv(g.one.f1) + ' → ' + fv(g.one.f2) : g.lots.length + ' compras';
+      meta.append('TNA ', el('b', dir(g.tna), g.tnaTxt), ' · peso ', el('b', '', pct(w)), ' · ' + fechas);
+      mid.append(tr, meta);
+      const res = el('span', 'tr-res ' + dir(g.pnl), ars(g.pnl)); res.append(el('small', '', g.estado === 'ABIERTA' ? 'abierta' : 'cerrada'));
+      r.append(tk, el('span', 'tr-var ' + dir(g.varV), g.varTxt), mid, res);
+      if (g.one) bindLot(r, g.one);
+      else {
+        r.addEventListener('mousemove', (e) => tipRows(e, g.tk, g.estado + ' · ' + g.lots.length + ' compras', [
+          ['Cantidad', qty(g.q)], ['Precio compra prom.', money2(g.inv / g.q)], ['Precio actual', fv(g.actual)],
+          ['Invertido', ars(g.inv)], ['Capitalizacion actual', ars(g.val)], ['Resultado', ars(g.pnl), dir(g.pnl)],
+          ['Var', pct(g.ret), dir(g.ret)], ['TNA (calculada)', g.tnaTxt, dir(g.tna)],
+          ...g.lots.map((t) => ['Compra ' + fv(t.f1), fv(t.cant) + ' @ ' + fv(t.compra) + ' · Var ' + fv(t.var), dir(ok(t.var) ? t.var.v : null)]),
+        ]));
+        r.addEventListener('mouseleave', hideTip);
+      }
+      list.append(r);
     });
-    box.append(grid);
-
-    // Aporte de cada activo al resultado
-    const ap = el('div', 'br-ap');
-    ap.append(el('span', 'tag', 'Aporte al resultado del trade'));
-    const mx = Math.max(1, ...G.map((g) => Math.abs(g.pnl)));
-    G.slice().sort((a, b) => b.pnl - a.pnl).forEach((g) => {
-      const r = el('div', 'br-ap-row');
-      const tr = el('span', 'br-ap-track'); const b = el('i'); const w = (Math.abs(g.pnl) / mx) * 50;
-      b.style.width = w + '%'; b.style[g.pnl >= 0 ? 'left' : 'right'] = '50%'; b.style.background = g.pnl >= 0 ? 'var(--up)' : 'var(--down)';
-      tr.append(b);
-      r.append(el('span', 'br-ap-tk', g.tk), tr, el('b', dir(g.pnl), ars(g.pnl)));
-      ap.append(r);
-    });
-    box.append(ap);
+    box.append(list);
   }
+  const drawBrasil = () => TRADES.forEach(drawTrade);
 
   function drawTradingBoard() { drawTradeKpis(); drawBrasil(); drawOpenBook(); drawScatter(); drawClosed(); drawLots(); }
   const trSet = new Set([...OPEN, ...BR.filter((x) => x.estado === 'ABIERTA')].map((x) => x.activo));
