@@ -283,7 +283,7 @@ tr.closed td { color: var(--muted); }
 .tr-k b { font: 600 15px/1.1 var(--f-mono); overflow-wrap: anywhere; }
 .tr-k .note { font-size: 11px; }
 .tr-list { display: grid; gap: 6px; }
-.tr-row { display: grid; grid-template-columns: 70px 80px minmax(0, 1fr) 118px; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); min-width: 0; transition: border-color .15s; }
+.tr-row { display: grid; grid-template-columns: 70px 80px minmax(0, 1fr) 136px; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); min-width: 0; transition: border-color .15s; }
 .tr-row:hover { border-color: var(--muted); }
 .tr-tk { display: flex; align-items: center; gap: 7px; font: 600 14px/1 var(--f-mono); }
 .tr-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
@@ -613,7 +613,7 @@ td.r-tx { white-space: normal; min-width: 260px; font-size: 12.5px; }
       </div>
       <div class="tr-body" id="ar-body"></div>
     </section>
-    <p class="note tr-pie">Trades separados del resto de la mesa. Resultado, peso y TNA salen de Cantidad, precios y fechas de la hoja; pasá el mouse por un activo para ver el detalle de cada compra.</p>
+    <p class="note tr-pie">Trades separados del resto de la mesa. Resultado, peso y TNA salen de Cantidad, precios y fechas de la hoja; pasá el mouse por un activo para ver el detalle de cada compra. Ruedas: días de lunes a viernes entre Fecha 0 y Fecha 1, sin descontar feriados; con varias compras se muestra de la más reciente a la más antigua.</p>
 
     <section class="w s12" id="t-libro">
       <div class="wh"><div><span class="tag">Posiciones ABIERTAS por activo</span><h2 class="wt">Compras consolidadas, con el camino al target</h2></div>
@@ -1591,6 +1591,18 @@ function start(DATA, SOURCE) {
   const lotInv = (t) => t.cant.v * t.compra.v;
   const lotVal = (t) => (ok(t.cap) ? t.cap.v : t.cant.v * t.actual.v);
   const lotDays = (t) => (t.f1.v && t.f2.v ? Math.round((t.f2.v - t.f1.v) / 864e5) : null);
+  // Ruedas: días hábiles (lunes a viernes) después de Fecha 0 y hasta Fecha 1 inclusive. La hoja no trae feriados.
+  const lotRuedas = (t) => {
+    const d = lotDays(t); if (d == null || d < 0) return null;
+    const a = new Date(t.f1.v); let n = 0;
+    for (let i = 1; i <= d; i++) { const w = new Date(a.getFullYear(), a.getMonth(), a.getDate() + i).getDay(); if (w !== 0 && w !== 6) n++; }
+    return n;
+  };
+  const ruedasTxt = (lots) => {
+    const r = lots.map(lotRuedas).filter((x) => x != null); if (!r.length) return '';
+    const a = Math.min(...r), b = Math.max(...r);
+    return (a === b ? a : a + '–' + b) + (b === 1 ? ' rueda' : ' ruedas');
+  };
   const usable = (t) => ok(t.cant) && ok(t.compra) && ok(t.actual) && !t.usd;
   const OPEN = T.filter((t) => t.estado === 'ABIERTA');
   const CLOSED = T.filter((t) => t.estado === 'CERRADA');
@@ -2012,7 +2024,7 @@ function start(DATA, SOURCE) {
       const fechas = g.one ? fv(g.one.f1) + ' → ' + fv(g.one.f2) : g.lots.length + ' compras';
       meta.append('TNA ', el('b', dir(g.tna), g.tnaTxt), ' · peso ', el('b', '', pct(w)), ' · ' + fechas);
       mid.append(tr, meta);
-      const res = el('span', 'tr-res ' + dir(g.pnl), ars(g.pnl)); res.append(el('small', '', g.estado === 'ABIERTA' ? 'abierta' : 'cerrada'));
+      const res = el('span', 'tr-res ' + dir(g.pnl), ars(g.pnl)); res.append(el('small', '', [g.estado === 'ABIERTA' ? 'abierta' : 'cerrada', ruedasTxt(g.lots)].filter(Boolean).join(' · ')));
       r.append(tk, el('span', 'tr-var ' + dir(g.varV), g.varTxt), mid, res);
       if (g.one) bindLot(r, g.one);
       else {
@@ -2020,7 +2032,7 @@ function start(DATA, SOURCE) {
           ['Cantidad', qty(g.q)], ['Precio compra prom.', money2(g.inv / g.q)], ['Precio actual', fv(g.actual)],
           ['Invertido', ars(g.inv)], ['Capitalizacion actual', ars(g.val)], ['Resultado', ars(g.pnl), dir(g.pnl)],
           ['Var', pct(g.ret), dir(g.ret)], ['TNA (calculada)', g.tnaTxt, dir(g.tna)],
-          ...g.lots.map((t) => ['Compra ' + fv(t.f1), fv(t.cant) + ' @ ' + fv(t.compra) + ' · Var ' + fv(t.var), dir(ok(t.var) ? t.var.v : null)]),
+          ...g.lots.map((t) => ['Compra ' + fv(t.f1), fv(t.cant) + ' @ ' + fv(t.compra) + ' · ' + (ruedasTxt([t]) || '—') + ' · Var ' + fv(t.var), dir(ok(t.var) ? t.var.v : null)]),
         ]));
         r.addEventListener('mouseleave', hideTip);
       }
