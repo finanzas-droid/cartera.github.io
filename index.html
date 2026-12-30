@@ -789,9 +789,9 @@ td.heat.up, td.heat.down { color: var(--ink); }
 
     <section class="w s8" id="r-evolucion">
       <div class="wh"><div><span class="tag">Evolución acumulada · base 100</span><h2 class="wt">Cartera vs. inflación, mes a mes compuesto</h2></div>
-        <div class="legend"><span><i style="background:var(--usa)"></i>Cartera (Rendimiento nom)</span><span><i style="background:var(--muted)"></i>Inflación (Inflacion nom)</span><span><i style="background:var(--bon);border-radius:50%"></i>Hito</span></div></div>
+        <div class="legend"><span><i style="background:var(--usa)"></i>Cartera (Rendimiento nom)</span><span><i style="background:var(--muted)"></i>Inflación (Inflacion nom)</span><span id="r-leg-esp" hidden><i style="background:color-mix(in srgb, var(--loc) 22%, transparent);border:1.5px dotted var(--loc)"></i>Inflación esperada</span><span><i style="background:var(--bon);border-radius:50%"></i>Hito</span></div></div>
       <div id="r-cum" class="r-chart"></div>
-      <p class="note">Se compone cada mes: 100 × (1 + rendimiento) × … Pasá el cursor para ver cada mes; clic en un hito para ir a su detalle.</p>
+      <p class="note">Se compone cada mes: 100 × (1 + rendimiento) × … Pasá el cursor para ver cada mes; clic en un hito para ir a su detalle.<span id="r-esp-note"></span></p>
     </section>
 
     <section class="w s4" id="r-anual">
@@ -2191,7 +2191,10 @@ function start(DATA, SOURCE) {
     const pts = [{ i: -1, cart: 100, inf: 100 }];
     M.forEach((m, i) => { a *= 1 + rv(m.rend); if (rv(m.infl) != null) b *= 1 + rv(m.infl); pts.push({ i, m, cart: 100 * a, inf: 100 * b }); });
     const hitos = M.map((m, i) => ({ m, i })).filter((x) => x.m.hito);
-    return { M, pts, hitos };
+    // Inflación esperada: meses posteriores al último con rendimiento que ya tienen Inflacion nom en la hoja
+    const F = [];
+    if (M.length) for (const m of RD.months.slice(RD.months.indexOf(M[M.length - 1]) + 1)) { if (rv(m.infl) == null) break; b *= 1 + rv(m.infl); F.push({ i: M.length + F.length, m, inf: 100 * b }); }
+    return { M, pts, hitos, F };
   }
   const mLabel = (m) => MES3[m.month] + ' ' + String(m.year).slice(2);
   const mFull = (m) => m.label.charAt(0).toUpperCase() + m.label.slice(1).toLowerCase() + ' ' + m.year;
@@ -2443,7 +2446,7 @@ function start(DATA, SOURCE) {
     const empty = $('r-empty');
     if (!RD || !RD.months.length) { empty.hidden = false; return; }
     empty.hidden = true;
-    const { M, pts, hitos } = rendData();
+    const { M, pts, hitos, F } = rendData();
     // Resumen general
     const k = $('r-kpis'); k.replaceChildren();
     const tile = (label, big, sub, cls) => { const d = el('div', 'tk-tile'); d.append(el('span', 'tag', label), el('span', 'big num ' + (cls || ''), big), el('span', 'note', sub)); k.append(d); };
@@ -2477,7 +2480,7 @@ function start(DATA, SOURCE) {
       c.append(rel); yb.append(c);
     });
 
-    drawRendCum(M, pts, hitos);
+    drawRendCum(M, pts, hitos, F);
     drawRendBars(M, hitos);
 
     // Hitos
@@ -2516,14 +2519,17 @@ function start(DATA, SOURCE) {
   function markHito(n, on) { document.querySelectorAll('[data-hito="' + n + '"]').forEach((x) => x.classList.toggle('on', on)); }
 
   // Evolución acumulada (base 100) de la cartera vs. la inflación, con los hitos marcados
-  function drawRendCum(M, pts, hitos) {
+  function drawRendCum(M, pts, hitos, F) {
     const box = $('r-cum'); box.replaceChildren();
     const W = box.clientWidth; if (!W) return;
     const H = Math.max(300, Math.min(400, W * 0.42)), m = { l: 46, r: 136, t: 34, b: 30 };
-    const vals = pts.flatMap((p) => [p.cart, p.inf]);
+    const N = M.length + F.length, fin = F[F.length - 1];
+    $('r-leg-esp').hidden = !fin;
+    $('r-esp-note').textContent = fin ? ' Zona celeste: inflación esperada cargada en la hoja (' + F.map((p) => mLabel(p.m) + ' ' + fv(p.m.infl)).join(' · ') + '), compuesta sobre la acumulada a ' + mFull(M[M.length - 1]).toLowerCase() + '.' : '';
+    const vals = pts.flatMap((p) => [p.cart, p.inf]).concat(F.map((p) => p.inf));
     const yt = niceTicks(Math.min(95, ...vals), Math.max(...vals), 5);
     const Y0 = Math.min(yt[0], ...vals), Y1 = Math.max(yt[yt.length - 1], ...vals);
-    const X = (i) => m.l + ((i + 1) / M.length) * (W - m.l - m.r);
+    const X = (i) => m.l + ((i + 1) / N) * (W - m.l - m.r);
     const Y = (v) => m.t + (1 - (v - Y0) / (Y1 - Y0 || 1)) * (H - m.t - m.b);
     const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Evolución acumulada de la cartera y la inflación' });
     const defs = svgEl('defs', {}); const g = svgEl('linearGradient', { id: 'rg-cart', x1: 0, x2: 0, y1: 0, y2: 1 });
@@ -2533,8 +2539,9 @@ function start(DATA, SOURCE) {
       svg.append(svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v === 100 ? 'var(--muted)' : 'var(--line)', 'stroke-dasharray': v === 100 ? '' : '2 4' }));
       const t = svgEl('text', { x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)' }); t.textContent = v; svg.append(t);
     });
+    if (fin) svg.append(svgEl('rect', { x: X(M.length - 1), y: m.t - 6, width: X(N - 1) - X(M.length - 1), height: H - m.b - m.t + 6, fill: 'var(--loc)', 'fill-opacity': .1 }));
     // años en el eje
-    M.forEach((mm, i) => {
+    M.concat(F.map((p) => p.m)).forEach((mm, i) => {
       if (i === 0 || mm.month === 0) {
         const x = X(i - 1);
         svg.append(svgEl('line', { x1: x, x2: x, y1: m.t - 6, y2: H - m.b, stroke: 'var(--line)' }));
@@ -2545,6 +2552,11 @@ function start(DATA, SOURCE) {
     svg.append(svgEl('path', { d: path('cart') + `L${X(pts[pts.length - 1].i)},${H - m.b}L${X(-1)},${H - m.b}Z`, fill: 'url(#rg-cart)' }));
     svg.append(svgEl('path', { d: path('inf'), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 2, 'stroke-dasharray': '5 4', 'stroke-linejoin': 'round' }));
     svg.append(svgEl('path', { d: path('cart'), fill: 'none', stroke: 'var(--usa)', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    if (fin) {
+      const p0 = pts[pts.length - 1];
+      svg.append(svgEl('path', { d: 'M' + X(p0.i).toFixed(1) + ',' + Y(p0.inf).toFixed(1) + F.map((p) => 'L' + X(p.i).toFixed(1) + ',' + Y(p.inf).toFixed(1)).join(''), fill: 'none', stroke: 'var(--loc)', 'stroke-width': 2.2, 'stroke-dasharray': '1 4', 'stroke-linecap': 'round' }));
+      F.forEach((p) => svg.append(svgEl('circle', { cx: X(p.i), cy: Y(p.inf), r: 3, fill: 'var(--panel)', stroke: 'var(--loc)', 'stroke-width': 1.6 })));
+    }
     // hitos
     hitos.forEach((h, n) => {
       const x = X(h.i), p = pts[h.i + 1];
@@ -2561,18 +2573,34 @@ function start(DATA, SOURCE) {
     });
     // etiquetas al final
     const lp = pts[pts.length - 1];
-    const lab = (v, txt, col, dy) => { const t = svgEl('text', { x: X(lp.i) + 8, y: Y(v) + 4 + dy, 'font-size': 11.5, 'font-weight': 600, fill: col }); t.textContent = txt; svg.append(t); };
+    const labAt = (x, y, txt, col) => { const t = svgEl('text', { x, y, 'font-size': 11.5, 'font-weight': 600, fill: col, stroke: 'var(--panel)', 'stroke-width': 3, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }); t.textContent = txt; svg.append(t); };
+    const lab = (v, txt, col, dy) => labAt(X(lp.i) + 8, Y(v) + 4 + dy, txt, col);
     const dyC = Math.abs(Y(lp.cart) - Y(lp.inf)) < 16 ? (lp.cart > lp.inf ? -8 : 8) : 0;
-    lab(lp.cart, 'Cartera ' + pct(lp.cart / 100 - 1), 'var(--usa)', dyC);
-    lab(lp.inf, 'Inflación ' + pct(lp.inf / 100 - 1), 'var(--muted)', -dyC);
+    if (fin) {
+      // la inflación actual va debajo de su línea, para dejar libre el tramo esperado
+      const yi = Y(lp.inf) + 18; let yc = Y(lp.cart) + 4;
+      if (Math.abs(yc - yi) < 15) yc = yi + 15;
+      const ye = Math.min(Y(fin.inf) + 4, yi - 29);
+      labAt(X(lp.i) + 8, yi, 'Inflación ' + pct(lp.inf / 100 - 1), 'var(--muted)');
+      labAt(X(lp.i) + 8, yc, 'Cartera ' + pct(lp.cart / 100 - 1), 'var(--usa)');
+      labAt(X(fin.i) + 8, ye, 'Esperada ' + pct(fin.inf / 100 - 1), 'var(--loc)');
+      labAt(X(fin.i) + 8, ye + 14, 'a ' + mLabel(fin.m), 'var(--loc)');
+    } else {
+      lab(lp.cart, 'Cartera ' + pct(lp.cart / 100 - 1), 'var(--usa)', dyC);
+      lab(lp.inf, 'Inflación ' + pct(lp.inf / 100 - 1), 'var(--muted)', -dyC);
+    }
     // guía de lectura al pasar el cursor
     const guide = svgEl('line', { y1: m.t, y2: H - m.b, stroke: 'var(--ink)', 'stroke-opacity': .25, visibility: 'hidden' });
     svg.append(guide);
     const hit = svgEl('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' });
     hit.addEventListener('mousemove', (e) => {
       const r = svg.getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W;
-      const i = Math.max(0, Math.min(M.length - 1, Math.round(((px - m.l) / (W - m.l - m.r)) * M.length) - 1));
+      const i = Math.max(0, Math.min(N - 1, Math.round(((px - m.l) / (W - m.l - m.r)) * N) - 1));
       const p = pts[i + 1]; guide.setAttribute('x1', X(i)); guide.setAttribute('x2', X(i)); guide.setAttribute('visibility', 'visible');
+      if (i >= M.length) {
+        const q = F[i - M.length];
+        return tipRows(e, mFull(q.m), 'inflación esperada', [['Esperada del mes', fv(q.m.infl)], ['Acumulada desde ' + mFull(M[0]), pct(q.inf / 100 - 1)]]);
+      }
       tipRows(e, mFull(M[i]), 'acumulado desde ' + mFull(M[0]), [['Cartera', pct(p.cart / 100 - 1), dir(p.cart - 100)], ['Inflación', pct(p.inf / 100 - 1)], ['Diferencia', pp1(p.cart / 100 - p.inf / 100), dir(p.cart - p.inf)], ['Mes', fv(M[i].rend) + ' vs ' + fv(M[i].infl)]]);
     });
     hit.addEventListener('mouseleave', () => { guide.setAttribute('visibility', 'hidden'); hideTip(); });
