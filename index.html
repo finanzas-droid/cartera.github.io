@@ -424,7 +424,12 @@ td.r-tx { white-space: normal; min-width: 260px; font-size: 12.5px; }
   .ar .tr-row { grid-template-columns: 76px 1fr auto; gap: 8px 10px; } .ar .tr-mid { grid-column: 1 / -1; grid-row: 2; }
 }
 @container (min-width: 1000px) { .ar .tr-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container (max-width: 380px) { .tr-kpis { grid-template-columns: 1fr 1fr; } .tr-kpis .tr-k:last-child { grid-column: span 2; } }
+/* TRADE BONOS: igual que Argentina, con TNA en el resumen */
+.bo::before { background: linear-gradient(90deg, #c4359f 0 60%, #f497f3 60% 85%, #3e086d 85%); }
+.bo .tr-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 620px) { .bo .tr-kpis { grid-template-columns: 1fr 1fr; } }
+.bo .tr-kpis .tr-k:last-child { grid-column: auto; }
+@container (max-width: 380px) { .tr-kpis { grid-template-columns: 1fr 1fr; } .tr-kpis .tr-k:last-child { grid-column: span 2; } .bo .tr-kpis .tr-k:last-child { grid-column: auto; } }
 
 /* ===== Estilo violeta Smartfran: fondo blanco, cabecera violeta con ondas y logo al centro ===== */
 html { background: #fff; }
@@ -674,7 +679,15 @@ td.heat.up, td.heat.down { color: var(--ink); }
       </div>
       <div class="tr-body" id="ar-body"></div>
     </section>
-    <p class="note tr-pie">Trades separados del resto de la mesa. Resultado, peso y TNA salen de Cantidad, precios y fechas de la hoja; pasá el mouse por un activo para ver el detalle de cada compra. Ruedas: días de lunes a viernes entre Fecha 0 y Fecha 1, sin descontar feriados; con varias compras se muestra de la más reciente a la más antigua.</p>
+
+    <section class="w s12 trade ar bo" id="t-bonos">
+      <div class="wh">
+        <div><span class="tag">TRADE BONOS</span><h2 class="wt">Bonos y letras</h2></div>
+        <span class="note tr-desde" id="bo-desde"></span>
+      </div>
+      <div class="tr-body" id="bo-body"></div>
+    </section>
+    <p class="note tr-pie">Trades separados del resto de la mesa. Resultado, peso y TNA salen de Cantidad, precios y fechas de la hoja (en TRADE BONOS, de Valor 0, Valor 1, las fechas y la Tna de su tabla); pasá el mouse por un activo para ver el detalle de cada compra. Ruedas: días de lunes a viernes entre Fecha 0 y Fecha 1, sin descontar feriados; con varias compras se muestra de la más reciente a la más antigua.</p>
 
     <section class="w s12" id="t-libro">
       <div class="wh"><div><span class="tag">Posiciones ABIERTAS por activo</span><h2 class="wt">Compras consolidadas, con el camino al target</h2></div>
@@ -953,6 +966,22 @@ function buildData(table) {
     t.usd = /USD/i.test((at(i, C.compra).f || '') + (at(i, C.actual).f || '') + (at(i, C.cap).f || ''));
     trades.push(t);
   });
+  // TRADE BONOS: título y debajo encabezados BONO / LETRA, Fecha 0, Fecha 1, Valor 0, Valor 1, Tna (hoja: B219:G241).
+  // Se ubica por el título y se lee hasta la primera fila sin bono, así toma los que se agreguen o quiten.
+  const bonos = [];
+  for (let i = 0; i < rows.length && !bonos.length; i++) {
+    if (!rows[i].some((c, k) => /^TRADE BONOS$/i.test(txt(i, k)))) continue;
+    for (let h = i + 1; h <= i + 6 && h < rows.length; h++) {
+      const hs = rows[h].map((c, k) => norm(txt(h, k))), b = hs.findIndex((x) => /^(bono|letra)/.test(x));
+      if (b < 0) continue;
+      const col = (re) => hs.findIndex((x, k) => k > b && re.test(x));
+      const B = { f1: col(/^fecha 0/), f2: col(/^fecha 1/), v0: col(/^valor 0/), v1: col(/^valor 1/), tna: col(/^tna/) };
+      for (let r = h + 1; r < rows.length && txt(r, b); r++) {
+        bonos.push({ activo: txt(r, b), f1: toDate(at(r, B.f1)), f2: toDate(at(r, B.f2)), v0: cl(at(r, B.v0)), v1: cl(at(r, B.v1)), tna: cl(at(r, B.tna)) });
+      }
+      break;
+    }
+  }
   // Bloque de la cartera: la columna de etiquetas es la de CAPITALIZACION DE MERCADO (monto a +1, % a +2)
   let M = 12;
   for (let i = 0; i < rows.length; i++) { const k = rows[i].findIndex((c, kk) => /^CAPITALIZACION DE MERCADO$/i.test(txt(i, kk))); if (k >= 0) { M = k; break; } }
@@ -1051,7 +1080,7 @@ function buildData(table) {
   if (capV && Math.abs(sumP - 1) > 0.005) avisos.push({ tipo: 'cap', hoja: capV, calc: sumV, pct: sumP });
   const byName = (n) => clases.find((c) => c.nombre === n);
   return { titulo, cartera, clases: ['ACCIONES USA', 'BONOS', 'ACCIONES ARG'].map(byName).filter(Boolean), posiciones,
-    cashflow, abiertas, cerradas, dividendos, cauciones, trades, avisos, hist, rend: parseRend(table.rend), comp: parseComparables(table.rend) || parseComparables(table) };
+    cashflow, abiertas, cerradas, dividendos, cauciones, trades, bonos, avisos, hist, rend: parseRend(table.rend), comp: parseComparables(table.rend) || parseComparables(table) };
 }
 // Hoja RENDIMIENTO: meses por año (Rendimiento nom, Inflacion nom, HITOS POR PERIODO), filas RESULTADO y tabla resumen
 const MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -1702,7 +1731,7 @@ function start(DATA, SOURCE) {
     tile('Tasa de acierto', pct(wins / CLOSED.length), wins + ' de ' + CLOSED.length + ' cerradas con Var positiva', '', wins / CLOSED.length);
     tile('Upside a target', pct(upT), 'Abiertas con target, ponderado por valor', upT >= 0 ? 'up' : 'down');
     const usd = T.filter((t) => t.usd).length;
-    $('t-kpi-note').textContent = 'Montos calculados con los datos de la hoja.' + (BR.length ? ' No incluye TRADE BRASIL, TRADE COMMODITIES, TRADE ESPACIO ni TRADE ARGENTINA (paneles aparte).' : '') + (usd ? ` Se excluyen ${usd} operaciones cotizadas en USD de los totales en pesos.` : '');
+    $('t-kpi-note').textContent = 'Montos calculados con los datos de la hoja.' + (BR.length ? ' No incluye TRADE BRASIL, TRADE COMMODITIES, TRADE ESPACIO, TRADE ARGENTINA ni TRADE BONOS (paneles aparte).' : '') + (usd ? ` Se excluyen ${usd} operaciones cotizadas en USD de los totales en pesos.` : '');
   }
 
   // ===== Inflación (INDEC, mensual) =====
@@ -2102,7 +2131,51 @@ function start(DATA, SOURCE) {
     });
     box.append(list);
   }
-  const drawBrasil = () => TRADES.forEach(drawTrade);
+  // ===== TRADE BONOS: tabla propia de la hoja (monto inicial y final por bono) =====
+  function drawBonos() {
+    const box = $('bo-body'); box.replaceChildren(); $('bo-desde').textContent = '';
+    const L = DATA.bonos.filter((b) => ok(b.v0) && ok(b.v1) && b.v0.v > 0);
+    if (!L.length) { box.append(el('p', 'note', 'No se encontraron bonos en la tabla TRADE BONOS de la hoja.')); return; }
+    const G = L.map((b) => {
+      const pnl = b.v1.v - b.v0.v, ret = pnl / b.v0.v, d = lotDays(b);
+      const calc = d > 0 ? ret * 365 / d : null;
+      return { b, pnl, ret, d, calc, difiere: calc != null && ok(b.tna) && Math.abs(calc - b.tna.v) > 0.001 };
+    });
+    const inv = G.reduce((s, g) => s + g.b.v0.v, 0), val = G.reduce((s, g) => s + g.b.v1.v, 0), pnl = val - inv;
+    const conD = G.filter((g) => g.d > 0), capD = conD.reduce((s, g) => s + g.b.v0.v * g.d, 0);
+    const tna = capD ? conD.reduce((s, g) => s + g.pnl, 0) * 365 / capD : null;
+    const prim = G.filter((g) => g.b.f1.v).sort((a, c) => a.b.f1.v - c.b.f1.v)[0];
+    $('bo-desde').textContent = G.length + ' activos · ' + G.length + ' abiertos' + (prim ? ' · desde ' + fv(prim.b.f1) : '');
+    const k = el('div', 'tr-kpis');
+    const kp = (label, big, sub, cls) => { const x = el('div', 'tr-k'); x.append(el('span', 'tag', label), el('b', cls || '', big), el('span', 'note', sub)); k.append(x); };
+    kp('Invertido', ars(inv), 'Suma de Valor 0');
+    kp('Valor actual', ars(val), 'Suma de Valor 1');
+    kp('Resultado', ars(pnl), pct(val / inv - 1) + ' sobre lo invertido', dir(pnl));
+    kp('TNA del trade', tna == null ? '—' : pct(tna), 'Calculada, ponderada por monto y días', dir(tna));
+    box.append(k);
+    const list = el('div', 'tr-list'), mx = Math.max(1, ...G.map((g) => Math.abs(g.pnl)));
+    G.forEach((g) => {
+      const r = el('div', 'tr-row'), tk = el('span', 'tr-tk'); tk.append(el('i', 'tr-dot on'), document.createTextNode(g.b.activo));
+      const mid = el('div', 'tr-mid'), tr = el('span', 'br-ap-track'), bar = el('i');
+      bar.style.width = (Math.abs(g.pnl) / mx) * 50 + '%'; bar.style[g.pnl >= 0 ? 'left' : 'right'] = '50%'; bar.style.background = g.pnl >= 0 ? 'var(--up)' : 'var(--down)'; tr.append(bar);
+      const meta = el('span', 'tr-meta');
+      meta.append('TNA ', el('b', dir(g.b.tna.v), fv(g.b.tna) + (g.difiere ? ' *' : '')), ' · peso ', el('b', '', pct(g.b.v0.v / inv)), ' · ' + fv(g.b.f1) + ' → ' + fv(g.b.f2));
+      mid.append(tr, meta);
+      const res = el('span', 'tr-res ' + dir(g.pnl), ars(g.pnl)); res.append(el('small', '', ['abierta', ruedasTxt([g.b])].filter(Boolean).join(' · ')));
+      r.append(tk, el('span', 'tr-var ' + dir(g.ret), pct(g.ret)), mid, res);
+      r.addEventListener('mousemove', (e) => tipRows(e, g.b.activo, 'ABIERTA', [
+        ['Fecha 0', fv(g.b.f1)], ['Fecha 1', fv(g.b.f2)], ['Valor 0', fv(g.b.v0)], ['Valor 1', fv(g.b.v1)],
+        ['Resultado', ars(g.pnl), dir(g.pnl)], ['Var', pct(g.ret), dir(g.ret)], ['Tna (hoja)', fv(g.b.tna), dir(g.b.tna.v)],
+        ...(g.difiere ? [['TNA con sus fechas y montos', pct(g.calc), dir(g.calc)]] : []),
+      ]));
+      r.addEventListener('mouseleave', hideTip);
+      list.append(r);
+    });
+    box.append(list);
+    const dif = G.filter((g) => g.difiere);
+    if (dif.length) box.append(el('p', 'note', '* La Tna de la hoja no coincide con sus fechas y montos: ' + dif.map((g) => `${g.b.activo} figura con ${fv(g.b.tna)} y daría ${pct(g.calc)}`).join('; ') + '.'));
+  }
+  const drawBrasil = () => { TRADES.forEach(drawTrade); drawBonos(); };
 
   function drawTradingBoard() { drawTradeKpis(); drawBrasil(); drawOpenBook(); drawScatter(); drawClosed(); drawLots(); }
   const trSet = new Set([...OPEN, ...BR.filter((x) => x.estado === 'ABIERTA')].map((x) => x.activo));
